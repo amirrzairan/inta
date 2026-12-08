@@ -18,6 +18,7 @@ from .api_users import router as users_router
 from .api_accounts import router as accounts_router
 from .api_inbox import router as inbox_router
 from .api_content import router as content_router
+from .api_v2 import router as v2_router
 from fastapi.concurrency import run_in_threadpool
 from .api_webhooks import handle_telegram, handle_instagram, handle_whatsapp, handle_facebook, handle_slack, handle_bridge, verify_meta_signature, verify_slack_signature
 
@@ -99,7 +100,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="ARST API", version="1.7.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="2.0.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [
@@ -127,6 +128,11 @@ DATA_MEDIA.mkdir(parents=True, exist_ok=True)
 app.mount("/media", StaticFiles(directory=str(DATA_MEDIA)), name="media")
 
 
+WEB_V2 = WEB_DIR / "v2"
+if WEB_V2.exists():
+    app.mount("/v2", StaticFiles(directory=str(WEB_V2), html=True), name="ui2")
+
+
 @app.get("/healthz")
 async def root_health():
     from .db import utcnow
@@ -151,6 +157,7 @@ app.include_router(users_router)
 app.include_router(accounts_router)
 app.include_router(inbox_router)
 app.include_router(content_router)
+app.include_router(v2_router)
 
 
 # Webhook endpoints

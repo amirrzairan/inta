@@ -60,6 +60,7 @@ function renderShell() {
           <div class="topbar-end">
             <button class="topbar-search" id="topbar-search" aria-label="${esc(t('search'))}">${icon('search', 15)}<span>${esc(t('search'))}…</span><kbd>Ctrl K</kbd></button>
             <span class="env-pill" title="${esc(t('production'))}"><span class="status-dot ok"></span>${esc(t('production'))}</span>
+            <a class="icon-btn" href="/v2/" title="${NX.lang === 'fa' ? 'کابین جدید (UI 2.0)' : 'New cockpit (UI 2.0)'}" style="width:auto;padding:0 .6rem;gap:.35rem;font-size:.72rem;font-weight:700;text-decoration:none;color:var(--primary)">${icon('spark', 15)}<span>UI 2.0</span></a>
             <button class="icon-btn" id="lang-btn" title="FA/EN">${icon('globe', 18)}</button>
             <button class="icon-btn" id="theme-btn" title="${esc(t('theme'))}">${icon(NX.theme === 'dark' ? 'sun' : 'moon', 18)}</button>
             <button class="icon-btn bell" id="bell-btn" aria-label="${esc(t('notifications'))}">${icon('bell', 18)}<span class="bell-dot hidden" id="bell-dot"></span></button>
