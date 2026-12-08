@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.3] — 2026-12-08
+
+### Added
+- `scripts/reset-admin.sh`: recover/reset the owner account on a running server — updates password, re-activates the account, clears stale invite tokens, or creates an owner if none exists; generates a random 20-char password when none is supplied; restarts the `nexa` service. Documented in `docs/DEPLOYMENT.md` §6 ("بازیابی رمز مدیر") including a no-repo one-liner.
+
 ## [1.1.2] — 2026-12-08
 
 ### Fixed
