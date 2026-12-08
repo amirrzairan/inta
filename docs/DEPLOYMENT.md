@@ -37,6 +37,37 @@ sudo /opt/nexa/update.sh
 ```
 بکاپ داده در `data/backups/` ← `git fetch + reset --hard` ← `pip install -r requirements.txt` ← `systemctl restart nexa` ← health check.
 
+> سرویس همیشه از **`/opt/nexa`** اجرا می‌شود (نه از `~/nexa`). `git pull` در پوشهٔ خانگی فرونت‌اند/بک‌اند در حال اجرا را به‌روز نمی‌کند.
+
+### اگر «ورود» کار نمی‌کند یا رمز را فراموش کردید — بازیابی کامل
+
+قدم اول، تشخیص خودکار (permission نمی‌خواهد root لازم نیست مگر همین‌طور که هست):
+
+```bash
+sudo /opt/nexa/scripts/doctor.sh
+```
+
+خروجی PASS/FAIL برای ۶ چیز می‌دهد: نسخهٔ کد در حال اجرا در مقایسه با `origin/main`، وضعیت `nexa.service`، `/healthz` محلی، مسیر proxy در nginx، این‌که `index.html` واقعاً دارایی‌های **v1.2.1** را سرو می‌کند یا نسخهٔ قدیمی در جا دارد، و فهرست حساب‌های دیتابیس (فقط ایمیل/نقش، بدون رمز).
+
+قدم دوم — به‌روزرسانی از مسیر درست + ریست رمز مالک:
+
+```bash
+sudo /opt/nexa/update.sh
+sudo /opt/nexa/scripts/reset-admin.sh amirrza2000@yahoo.com 'Amir@1380'
+```
+
+(نکته: اگر رمز فراموش‌شده/ناشناخته است، می‌توانید دو آرگومان دوم را حذف کنید تا یک رمز تصادفی چاپ شود.)
+
+قدم سوم: مرورگر را کاملاً سخت‌رفش کنید یا پنجرهٔ ناشناس باز کنید (`Ctrl+Shift+R` / Incognito).
+
+اگر باز هم نشد، خروجی این سه دستور را برای دیباگ بفرستید:
+
+```bash
+sudo systemctl status nexa --no-pager
+sudo journalctl -u nexa -n 50 --no-pager
+sudo /opt/nexa/scripts/doctor.sh
+```
+
 ### نصب/به‌روزرسانی از GitHub
 
 ```bash
