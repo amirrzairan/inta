@@ -14,8 +14,8 @@ router = APIRouter(prefix="/api", tags=["auth"])
 @router.post("/auth/login")
 async def login(request: Request):
     data = await request.json()
-    email = data.get("email", "")
-    password = data.get("password", "")
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
     db = SessionLocal()
     try:
         user = db.query(User).filter(User.email == email, User.is_active.is_(True)).first()
