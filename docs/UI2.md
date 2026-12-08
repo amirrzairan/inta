@@ -174,7 +174,8 @@ v1.7.0 یک **MVP بلوغ‌یافته** است: ستون فقرات درست،
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 HOST=0.0.0.0 PORT=8080 .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8080
 
-# رابط کلاسیک:  http://localhost:8080/
+# داشبورد اصلی (از v2.1.0):  http://localhost:8080/  ← خودکار به /v2/ هدایت می‌شود
+# پنل کلاسیک:  http://localhost:8080/classic
 # رابط دوم   :  http://localhost:8080/v2/
 # API تجمیعی:  GET /api/v2/state  (Bearer token)
 ```

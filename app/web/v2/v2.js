@@ -1,12 +1,12 @@
 /* ============================================================
    ARST · UI 2.0 — "Aurora Cockpit" runtime
-   Vanilla JS, no build. Talks to the same /api + /v2/state
+   Vanilla JS, no build. Talks to the same /api (state at /api/v2/state)
    endpoints as the classic UI, and runs on a local demo
    dataset when no auth token exists.
    ============================================================ */
 'use strict';
 
-const V2_VERSION = '2.0.0-preview';
+const V2_VERSION = '2.1.0';
 
 const V2 = {
   lang: localStorage.getItem('arst2.lang') || 'fa',
@@ -326,7 +326,7 @@ async function api(path, opts = {}) {
   return data;
 }
 
-/* Demo stores live in /v2/state when the server is reachable */
+/* Demo stores live in /api/v2/state when the server is reachable */
 const demo = { accounts: [], convs: [], posts: [], rules: [], metrics: [], activity: [] };
 
 function seedDemo() {
@@ -383,7 +383,12 @@ function seedDemo() {
 async function loadState() {
   // Try the shared live state first (same DB as the classic panel)
   try {
-    const st = await fetch('/v2/state', { headers: V2.token ? { Authorization: `Bearer ${V2.token}` } : {} });
+    const st = await fetch('/api/v2/state', { headers: V2.token ? { Authorization: `Bearer ${V2.token}` } : {} });
+    if (st.status === 401) {
+      // Stale token: drop it and fall back to demo instead of silently showing fake data
+      localStorage.removeItem('nexa.token');
+      V2.token = null;
+    }
     if (st.ok) {
       const data = await st.json();
       V2.mode = 'live';
@@ -520,8 +525,8 @@ function renderShell() {
             <h4>${V2.demo ? t('demo_title') : t('live')}</h4>
             <p>${V2.demo ? t('demo_body') : (V2.lang === 'fa' ? 'داده‌ها از پنل اصلی و همان دیتابیس خوانده می‌شوند.' : 'Reading live data from the classic panel and the same database.')}</p>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <a class="mini-btn" href="/">${ic('layers', 13)} ${esc(t('open_classic'))}</a>
-              ${V2.demo ? `<a class="mini-btn" href="/#login">${ic('user', 13)} ${esc(t('sign_in'))}</a>` : ''}
+              <a class="mini-btn" href="/classic">${ic('layers', 13)} ${esc(t('open_classic'))}</a>
+              ${V2.demo ? `<a class="mini-btn" href="/classic">${ic('user', 13)} ${esc(t('sign_in'))}</a>` : ''}
             </div>
           </div>
         </div>
@@ -1314,8 +1319,8 @@ VIEWS.settings = {
           <div class="card-hd"><h3>${ic('layers', 16)} ${esc(t('cockpit'))}</h3></div>
           <div class="set-row"><div class="sr-label"><b>${esc(t('demo_title'))}</b><span>${V2.demo ? 'ON' : 'OFF'}</span></div><span class="switch ${V2.demo ? 'on' : ''}"></span></div>
           <div class="set-row"><div class="sr-label"><b>${esc(t('density'))}</b><span>${V2.lang === 'fa' ? 'فشرده‌سازی فاصله‌ها' : 'Tighter spacing'}</span></div><span class="switch" id="density-sw"></span></div>
-          <div class="set-row"><div class="sr-label"><b>UI 2.0</b><span>${esc(V2_VERSION)}</span></div><a class="btn sm" href="/">${ic('layers', 13)} ${esc(t('open_classic'))}</a></div>
-          <div class="set-row"><div class="sr-label"><b>API</b><span class="mono">/api · /v2/state</span></div><span class="pill ok"><span class="dot"></span>${esc(t('live'))}</span></div>
+          <div class="set-row"><div class="sr-label"><b>UI 2.0</b><span>${esc(V2_VERSION)}</span></div><a class="btn sm" href="/classic">${ic('layers', 13)} ${esc(t('open_classic'))}</a></div>
+          <div class="set-row"><div class="sr-label"><b>API</b><span class="mono">/api · /api/v2/state</span></div><span class="pill ok"><span class="dot"></span>${esc(t('live'))}</span></div>
         </section>
       </div>`;
   },
@@ -1354,7 +1359,7 @@ function openPalette() {
     { label: t('connect_new'), icon: 'channels', run: () => go('#channels') },
     { label: t('invite'), icon: 'team', run: () => go('#team') },
     { label: t('theme'), icon: V2.theme === 'dark' ? 'sun' : 'moon', run: () => { V2.theme = V2.theme === 'dark' ? 'light' : 'dark'; save(); boot(); } },
-    { label: t('open_classic'), icon: 'layers', run: () => location.href = '/' }
+    { label: t('open_classic'), icon: 'layers', run: () => location.href = '/classic' }
   ];
   const render = (q) => {
     const query = (q || '').toLowerCase();

@@ -123,7 +123,7 @@ html[data-theme='light'] .ambient::after { opacity: .16; }
   padding: 12px 0 10px;
   background: linear-gradient(180deg, rgba(12,18,33,.92), rgba(9,14,26,.96));
   border-inline-end: 1px solid var(--stroke);
-  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
 }
 html[data-theme='light'] .rail { background: linear-gradient(180deg, #fff, #f2f5fd); }
 .rail-logo { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(140deg, var(--acc-1), var(--acc-2)); box-shadow: 0 8px 22px -8px var(--acc-1); margin-bottom: 10px; }
@@ -152,7 +152,7 @@ html[data-theme='light'] .rail-btn.active { color: #fff; }
   width: var(--side-w); flex: 0 0 var(--side-w); display: flex; flex-direction: column;
   background: linear-gradient(180deg, rgba(13,20,36,.55), rgba(9,14,26,.25));
   border-inline-end: 1px solid var(--stroke);
-  backdrop-filter: blur(14px); overflow: hidden;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); overflow: hidden;
 }
 html[data-theme='light'] .side { background: rgba(255,255,255,.5); }
 .side-head { padding: 16px 18px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -185,7 +185,7 @@ html[data-theme='light'] .side { background: rgba(255,255,255,.5); }
   display: flex; align-items: center; gap: 12px; padding: 0 20px;
   border-bottom: 1px solid var(--stroke);
   background: linear-gradient(180deg, rgba(10,16,30,.7), rgba(10,16,30,.25));
-  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
   position: relative; z-index: 30;
 }
 html[data-theme='light'] .topbar { background: rgba(255,255,255,.72); }
@@ -244,7 +244,7 @@ html[data-theme='light'] .topbar { background: rgba(255,255,255,.72); }
 .card {
   position: relative; border-radius: var(--r-lg); border: 1px solid var(--stroke);
   background: linear-gradient(165deg, var(--glass), var(--glass-2));
-  backdrop-filter: blur(14px); box-shadow: var(--shadow-1);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--shadow-1);
   padding: 16px 18px;
 }
 .card.pad-sm { padding: 13px 15px; }
@@ -578,7 +578,7 @@ table.data tbody tr:hover { background: var(--glass-2); }
 /* ============================================================
    Command palette / toast / modal
    ============================================================ */
-.palette { position: fixed; inset: 0; z-index: 200; display: grid; place-items: start center; padding-top: 12vh; background: rgba(4, 8, 16, .55); backdrop-filter: blur(6px); animation: fade .16s var(--ease); }
+.palette { position: fixed; inset: 0; z-index: 200; display: grid; place-items: start center; padding-top: 12vh; background: rgba(4, 8, 16, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade .16s var(--ease); }
 html[data-theme='light'] .palette { background: rgba(16,24,40,.28); }
 .palette-box { width: min(620px, 92vw); border-radius: var(--r-lg); border: 1px solid var(--stroke-2); background: var(--bg-2); box-shadow: var(--shadow-2); overflow: hidden; animation: pop .2s var(--ease); }
 .palette-input { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--stroke); }
@@ -599,7 +599,7 @@ html[data-theme='light'] .palette { background: rgba(16,24,40,.28); }
 .toast.bad .t-ico { color: var(--bad); }
 .toast.leaving { animation: slideOut .2s var(--ease) forwards; }
 
-.sheet { position: fixed; inset: 0; z-index: 210; display: grid; place-items: center; padding: 20px; background: rgba(4,8,16,.6); backdrop-filter: blur(6px); animation: fade .16s var(--ease); }
+.sheet { position: fixed; inset: 0; z-index: 210; display: grid; place-items: center; padding: 20px; background: rgba(4,8,16,.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade .16s var(--ease); }
 .sheet-box { width: min(560px, 94vw); max-height: 86vh; overflow-y: auto; border-radius: var(--r-xl); border: 1px solid var(--stroke-2); background: var(--bg-2); box-shadow: var(--shadow-2); animation: pop .2s var(--ease); }
 .sheet-hd { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--stroke); }
 .sheet-hd h3 { font-size: 14.5px; font-weight: 750; }
