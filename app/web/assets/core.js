@@ -1,7 +1,7 @@
 /* ARST — Core: state · i18n · icons · API · charts · helpers */
 'use strict';
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 
 const NX = {
   lang: localStorage.getItem('nexa.lang') || 'fa',

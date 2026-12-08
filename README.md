@@ -5,7 +5,7 @@
 > مدیریت حرفه‌ای شبکه‌های اجتماعی — اینستاگرام، واتساپ و تلگرام — در یک پنل Self-hosted.
 > FastAPI + SQLAlchemy + SPA بدون build · تم دارک/لایت · RTL فارسی/انگلیسی · اتوماسیون هوشمند AI
 
-![version](https://img.shields.io/badge/version-1.7.0-indigo)
+![version](https://img.shields.io/badge/version-1.7.1-indigo)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 
@@ -21,6 +21,8 @@
 - **مشترکین خودکار**: هرکس پیام بدهد تگ `subscriber` می‌گیرد؛ `/start` عضویت + خوش‌آمدگویی (با دکمه)، `/stop` لغو عضویت؛ چیپ فیلتر «مشترکین» در اینباکس.
 - **پاسخ‌های سریع قابل‌کلیک** بالای کادر نوشتن اینباکس (همهٔ پلتفرم‌ها) + نمایش دکمه‌ها داخل حباب پیام + مستقل از تلگرام.
 - تلگرام: کلیک دکمه (`callback_query`) هم به automation می‌خورد؛ اسلاک: Interactivity روی همان endpoint؛ دیسکورد: کلیک دکمه از طریق companion relay.
+
+**زیرساخت:** استقرار کاملاً خودکار روی سرور با یک systemd timer (هر ۵ دقیقه `main` را چک می‌کند و در صورت انتشار جدید، آپدیت می‌کند) — [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — بخش «به‌روزرسانی کاملاً خودکار»
 
 <details><summary>اگر از v1.6.0 به بالا می‌آی…</summary>
 
