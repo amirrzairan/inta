@@ -62,10 +62,35 @@ ARST از طریق Webhook پیام ورودی را ثبت می‌کند، autom
 
 امضای Meta (HMAC-SHA256) وقتی `META_WEBHOOK_SECRET` ست باشد اجباری است؛ در نبود آن، وبهوک در حالت demo بدون اعتبارسنجی امضا کار می‌کند و در لاگ هشدار می‌دهد. هیچ secret پیش‌فرضی در کد نیست.
 
+## مشترکین ربات (auto-subscribers)
+
+هر کاربری که به هر کانال وصل‌شده پیام بدهد به‌صورت خودکار تگ `subscriber` می‌گیرد (همان مخاطب از قبل در `contacts` ساخته می‌شود). دستورهای `/start` (عضویت دوباره + پیام خوش‌آمدگویی) و `/stop` (لغو عضویت + تایید) همین تگ را مدیریت می‌کنند. در اینباکس چیپ فیلتر **«مشترکین»** مکالمات همهٔ مشترکین تگ‌شده را نشان می‌دهد.
+
+## دکمه‌های شیشه‌ای (Inline buttons) و پیام خودکار
+
+دکمه‌ها در همهٔ پلتفرم‌ها با یک مدل JSON ذخیره می‌شوند: ردیف‌ها از دکمه `{text, url?}` (لینک) یا `{text, data?}` (پاسخ/callback). فیلد خالی `data` یعنی متن خود دکمه. حداکثر ۸×۸ دکمه؛ متن ۶۴ کاراکتر.
+
+| مقصد | نحوهٔ ارسال | کلیک دکمه |
+|---|---|---|
+| تلگرام | `reply_markup.inline_keyboard` واقعی | `callback_query` به وبهوک برمی‌گردد؛ automation با `data` تطبیق می‌یابد |
+| فیسبوک (Messenger) | quick replies (دکمه‌های `data`) + لینک‌های URL در متن | postback به وبهوک متا |
+| واتساپ | interactive reply buttons (حداکثر ۳ دکمهٔ `data`)؛ URL به متن ضمیمه می‌شود | پاسخ interactive به وبهوک متا |
+| اینستاگرام | دکمه‌ها پشتیبانی نمی‌شود → فهرست شماره‌دار در متن | — |
+| اسلاک | Block Kit `actions` (url باز می‌شود؛ `action_id` به اینتر‌اکتیویتی URL می‌رود) | Interactivity Request URL = `/api/webhooks/slack` |
+| دیسکورد | components واقعی (link style ۵ / primary style ۱) از طریق بات | `on_interaction` در `bridge/discord_relay.py` → relay با `kind=callback` |
+| ایرانی (bridge) | کلید `buttons` در `POST /send` به bridge پاس داده می‌شود | bridge باید آن‌ها را رندر کند؛ وگرنه دکمه‌ها دیده نمی‌شوند |
+
+کجا تنظیم کنیم؟
+- **قانون اتوماسیون**: فرم قانون ← بخش «دکمه‌های شیشه‌ای (Inline)» — هر پاسخ کلیدواژه‌ای می‌تواند دکمه داشته باشد.
+- **پیام خودکار (خوش‌آمدگویی)**: تنظیمات ← تنظیمات هوش مصنوعی ← «دکمه‌های پیام خودکار».
+- **اینباکس**: چیپ‌های «پاسخ‌های سریع» بالای کادر نوشتن؛ با کلیک، پاسخ + دکمه‌های قانون فعال ارسال می‌شود. دکمه‌هایی که با هر پیام out ارسال می‌شوند در همان حباب نمایش داده می‌شوند.
+
 ## تست اتصال
 بعد از ثبت هر کانال، از ستون عملیات‌ها **«تست»** (بررسی credential) و در صورت نیاز **«ارسال پیام آزمایشی»** را بزنید. نتیجه در «فعالیت‌های اخیر» هم ثبت می‌شود.
 
 ---
 
 # Connector guide (English summary)
+Subscribers: everyone who messages a connected channel is auto-tagged `subscriber`; `/start` subscribes (welcome + buttons) and `/stop` unsubscribes. Buttons: one JSON model (rows of `{text,url}` link buttons or `{text,data}` callback buttons) rendered natively on Telegram/Facebook/WhatsApp/Slack/Discord, numbered-text fallback on Instagram, and passed to the bridge on Iranian platforms. Configure them on automation rules, on the welcome message (Settings → AI), or click-to-send from the inbox quick-reply chips.
+
 Foreign platforms (Telegram, WhatsApp, Instagram, Facebook, Discord, Slack) use their official APIs — see the in-app **Connection center** (`#accounts`) for step-by-step fa/en guides and token fields. Iranian platforms (Bale, Rubika, Eitaa, Soroush) have **no public official publish API**; they connect through your own `bridge/` on port **9099** (`Mode = Bridge`). After adding a channel use **Test** (credential check) and **Send test message** in the channel list. Never commit tokens; they live only in the server's local `data/nexa.db`.

@@ -914,3 +914,28 @@ html[dir="rtl"] .boot-bar span { animation-name: boot-shimmer-rtl; }
 .conv-item .conv-platform svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
 .chat-platform { display: inline-flex; align-items: center; margin-inline-start: .35rem; }
 .chat-head-meta { display: flex; align-items: center; gap: .45rem; min-width: 0; flex-wrap: wrap; }
+
+/* ==================================================================
+   ARST v1.7.0 — inline keyboard editor · quick chips · subscriber pill
+   ================================================================== */
+.kbd-editor{display:flex;flex-direction:column;gap:.4rem}
+.kbd-row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.4rem;border:1px dashed var(--border);border-radius:.75rem;background:var(--surface-2)}
+.kbd-btn{display:inline-flex;align-items:center;gap:.25rem;background:var(--surface);border:1px solid var(--border);border-radius:.6rem;padding:.15rem .3rem}
+.kbd-text{width:6.5rem;border:none;background:transparent;font-size:.8rem;color:var(--text);padding:.15rem .2rem;max-width:9rem}
+.kbd-value{width:7rem;border:none;border-inline-start:1px solid var(--border);background:transparent;font-size:.75rem;color:var(--text);padding:.15rem .35rem;direction:ltr;text-align:left}
+.kbd-kind{border:none;background:transparent;font-size:.72rem;color:#64748b}
+.field-hint{font-size:.72rem;color:#64748b;margin:.15rem 0 0}
+.kbd-del{width:1.4rem;height:1.4rem;border:none;border-radius:.4rem;background:transparent;cursor:pointer;color:#64748b;font-size:.8rem;line-height:1}
+.kbd-del:hover{background:#e2e8f0}
+.kbd-del.danger:hover{color:#e11d48}
+.kbd-add-row{align-self:flex-start}
+.kbd-count{font-size:.7rem;background:var(--surface-2);border:1px solid var(--border);padding:.05rem .35rem;border-radius:999px;vertical-align:middle}
+.quick-chips{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;padding:.4rem .75rem 0}
+.quick-chips:empty{display:none}
+.quick-chips-label{font-size:.72rem;color:#64748b}
+.quick-chip{border:1px solid var(--primary-ring);background:var(--primary-soft);color:var(--primary);border-radius:999px;padding:.25rem .65rem;font-size:.75rem;cursor:pointer;transition:filter .15s}
+.quick-chip:hover{filter:brightness(.95)}
+.msg-kbd{display:flex;flex-direction:column;gap:.3rem;margin-top:.4rem;max-width:max-content}
+.msg-kbd-row{display:flex;gap:.35rem;flex-wrap:wrap}
+.msg-kbd-btn{border:1px solid var(--border-strong);border-radius:.5rem;padding:.2rem .6rem;font-size:.78rem;background:var(--surface-2);color:var(--text);white-space:nowrap}
+.subscriber-pill{display:inline-flex;align-items:center;gap:.25rem;font-size:.72rem;color:#047857;background:#d1fae5;border:1px solid #a7f3d0;border-radius:999px;padding:.15rem .55rem;margin-inline-start:.35rem;vertical-align:middle}

@@ -13,6 +13,7 @@ import httpx
 
 from ..config import decrypt
 from ..db import Account
+from ..services.keyboard import normalize_keyboard, buttons_fallback_text
 
 GRAPH_BASE = "https://graph.facebook.com/v20.0"
 TELEGRAM_BASE = "https://api.telegram.org/bot"
@@ -25,6 +26,17 @@ class SendResult:
     raw: dict = field(default_factory=dict)
 
 
+def _kb(buttons) -> list[list[dict]]:
+    """Normalize arbitrary button JSON; [] when absent/invalid."""
+    return normalize_keyboard(buttons) if buttons else []
+
+
+def _with_fallback(text: str, buttons) -> str:
+    """Plain text + numbered button list (for platforms without native buttons)."""
+    kb = _kb(buttons)
+    return (text + buttons_fallback_text(kb))[:4000] if kb else text
+
+
 class BaseConnector:
     platform = "base"
 
@@ -33,7 +45,7 @@ class BaseConnector:
         self.token = decrypt(account.access_token) or ""
         self.meta = account.meta or {}
 
-    def send(self, external_id: str, text: str) -> SendResult:  # pragma: no cover
+    def send(self, external_id: str, text: str, buttons=None) -> SendResult:  # pragma: no cover
         raise NotImplementedError
 
     def publish(self, text: str, media: list | None = None) -> SendResult:
@@ -51,14 +63,14 @@ class BaseConnector:
 class InstagramConnector(BaseConnector):
     platform = "instagram"
 
-    def send(self, external_id: str, text: str) -> SendResult:
+    def send(self, external_id: str, text: str, buttons=None) -> SendResult:
         if not self.token:
             return SendResult(ok=False, detail="Missing access token")
         page_id = self.meta.get("page_id") or self.account.external_id
         try:
             r = httpx.post(
                 f"{GRAPH_BASE}/{page_id}/messages",
-                json={"recipient": {"id": external_id}, "message": {"text": text}},
+                json={"recipient": {"id": external_id}, "message": {"text": _with_fallback(text, buttons)}},
                 headers={"Authorization": f"Bearer {self.token}"},
                 timeout=15,
             )
@@ -123,14 +135,24 @@ class InstagramConnector(BaseConnector):
 class FacebookConnector(BaseConnector):
     platform = "facebook"
 
-    def send(self, external_id: str, text: str) -> SendResult:
+    def send(self, external_id: str, text: str, buttons=None) -> SendResult:
         if not self.token:
             return SendResult(ok=False, detail="Missing page access token")
         page_id = self.meta.get("page_id") or self.account.external_id
+        kb = _kb(buttons)
+        url_rows = [[b for b in row if b.get("url")] for row in kb]
+        url_rows = [r for r in url_rows if r]
+        data_btns = [b for row in kb for b in row if "data" in b]
+        message = {"text": (text + buttons_fallback_text(url_rows))[:2000]}
+        if data_btns:
+            message["quick_replies"] = [
+                {"content_type": "text", "title": b["text"][:20], "payload": b["data"][:1000]}
+                for b in data_btns[:13]
+            ]
         try:
             r = httpx.post(
                 f"{GRAPH_BASE}/{page_id}/messages",
-                json={"recipient": {"id": external_id}, "message": {"text": text[:2000]}},
+                json={"recipient": {"id": external_id}, "message": message},
                 headers={"Authorization": f"Bearer {self.token}"},
                 timeout=15,
             )
@@ -190,14 +212,28 @@ class DiscordConnector(BaseConnector):
     def _headers(self) -> dict:
         return {"Authorization": f"Bot {self.token}", "Content-Type": "application/json"}
 
-    def send(self, external_id: str, text: str) -> SendResult:
+    def send(self, external_id: str, text: str, buttons=None) -> SendResult:
         if not self.token:
             return SendResult(ok=False, detail="Missing bot token")
         channel = external_id or self.meta.get("channel_id") or self.account.external_id
+        kb = _kb(buttons)
+        payload = {"content": text[:2000]}
+        rows = []
+        for row in kb[:5]:
+            comps = []
+            for b in row[:5]:
+                if b.get("url"):
+                    comps.append({"type": 2, "style": 5, "label": b["text"][:80], "url": b["url"]})
+                else:
+                    comps.append({"type": 2, "style": 1, "label": b["text"][:80], "custom_id": b["data"][:100]})
+            if comps:
+                rows.append({"type": 1, "components": comps})
+        if rows:
+            payload["components"] = rows
         try:
             r = httpx.post(
                 f"{DISCORD_BASE}/channels/{channel}/messages",
-                json={"content": text[:2000]},
+                json=payload,
                 headers=self._headers(),
                 timeout=15,
             )
@@ -235,14 +271,31 @@ SLACK_BASE = "https://slack.com/api"
 class SlackConnector(BaseConnector):
     platform = "slack"
 
-    def send(self, external_id: str, text: str) -> SendResult:
+    def send(self, external_id: str, text: str, buttons=None) -> SendResult:
         if not self.token:
             return SendResult(ok=False, detail="Missing bot token (xoxb-…)")
         channel = external_id or self.meta.get("channel_id") or self.account.external_id
+        kb = _kb(buttons)
+        payload = {"channel": channel, "text": text[:4000]}
+        if kb:
+            elements = []
+            for row in kb:
+                for b in row:
+                    btn = {"type": "button", "text": {"type": "plain_text", "text": b["text"][:75]}}
+                    if b.get("url"):
+                        btn["url"] = b["url"]
+                    else:
+                        btn["action_id"] = f"arst_{b['data'][:180]}"
+                        btn["value"] = b["data"][:200]
+                    elements.append(btn)
+            payload["blocks"] = [
+                {"type": "section", "text": {"type": "mrkdwn", "text": text[:3000]}},
+                {"type": "actions", "elements": elements[:10]},
+            ]
         try:
             r = httpx.post(
                 f"{SLACK_BASE}/chat.postMessage",
-                json={"channel": channel, "text": text[:4000]},
+                json=payload,
                 headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
                 timeout=15,
             )
@@ -281,19 +334,39 @@ class SlackConnector(BaseConnector):
 class WhatsAppConnector(BaseConnector):
     platform = "whatsapp"
 
-    def send(self, external_id: str, text: str) -> SendResult:
+    def send(self, external_id: str, text: str, buttons=None) -> SendResult:
         if not self.token:
             return SendResult(ok=False, detail="Missing access token")
         phone_id = self.meta.get("phone_number_id") or self.account.external_id
+        kb = _kb(buttons)
+        data_btns = [b for row in kb for b in row if "data" in b]
+        url_btns = [b for row in kb for b in row if "url" in b]
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": external_id,
+            "type": "text",
+            "text": {"body": _with_fallback(text, buttons)[:4096]},
+        }
+        if kb and not url_btns and 1 <= len(data_btns) <= 3:
+            payload = {
+                "messaging_product": "whatsapp",
+                "to": external_id,
+                "type": "interactive",
+                "interactive": {
+                    "type": "button",
+                    "body": {"text": text[:1024]},
+                    "action": {
+                        "buttons": [
+                            {"type": "reply", "reply": {"id": b["data"][:256], "title": b["text"][:20]}}
+                            for b in data_btns
+                        ]
+                    },
+                },
+            }
         try:
             r = httpx.post(
                 f"{GRAPH_BASE}/{phone_id}/messages",
-                json={
-                    "messaging_product": "whatsapp",
-                    "to": external_id,
-                    "type": "text",
-                    "text": {"body": text[:4096]},
-                },
+                json=payload,
                 headers={"Authorization": f"Bearer {self.token}"},
                 timeout=15,
             )
@@ -337,13 +410,26 @@ class WhatsAppConnector(BaseConnector):
 class TelegramConnector(BaseConnector):
     platform = "telegram"
 
-    def send(self, external_id: str, text: str) -> SendResult:
+    def send(self, external_id: str, text: str, buttons=None) -> SendResult:
         if not self.token:
             return SendResult(ok=False, detail="Missing bot token")
+        kb = _kb(buttons)
+        payload = {"chat_id": external_id, "text": text[:4096]}
+        if kb:
+            ik = []
+            for row in kb:
+                out_row = []
+                for b in row:
+                    if b.get("url"):
+                        out_row.append({"text": b["text"], "url": b["url"]})
+                    else:
+                        out_row.append({"text": b["text"], "callback_data": b["data"][:64]})
+                ik.append(out_row)
+            payload["reply_markup"] = {"inline_keyboard": ik}
         try:
             r = httpx.post(
                 f"{TELEGRAM_BASE}{self.token}/sendMessage",
-                json={"chat_id": external_id, "text": text[:4096]},
+                json=payload,
                 timeout=15,
             )
             data = r.json()
@@ -405,11 +491,15 @@ class BridgeConnector(BaseConnector):
     def _headers(self) -> dict:
         return {"X-Bridge-Token": self.bridge_token, "Content-Type": "application/json"}
 
-    def send(self, external_id: str, text: str) -> SendResult:
+    def send(self, external_id: str, text: str, buttons=None) -> SendResult:
+        kb = _kb(buttons)
+        payload = {"platform": self.account.platform, "to": external_id, "text": text}
+        if kb:
+            payload["buttons"] = kb
         try:
             r = httpx.post(
                 f"{self.url}/send",
-                json={"platform": self.account.platform, "to": external_id, "text": text},
+                json=payload,
                 headers=self._headers(),
                 timeout=20,
             )

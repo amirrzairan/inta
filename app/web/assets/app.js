@@ -95,8 +95,13 @@ function renderShell() {
 
 function navigate(hash) {
   NX.route = hash;
-  window.location.hash = hash;
-  if (document.getElementById('page-content')) route();
+  // location.hash assignment fires 'hashchange'; route() there to avoid double render.
+  // Same-hash re-clicks render directly since no hashchange will fire.
+  if (window.location.hash === hash) {
+    route();
+  } else {
+    window.location.hash = hash;
+  }
   document.getElementById('sidebar')?.classList.remove('open');
 }
 

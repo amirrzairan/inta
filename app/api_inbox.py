@@ -36,6 +36,7 @@ def list_conversations(claims: dict = Depends(current_claims)):
                     "name": c.contact.name,
                     "username": c.contact.username,
                     "avatar": c.contact.avatar,
+                    "tags": c.contact.tags or [],
                 },
                 "subject": c.subject,
                 "status": c.status,
@@ -76,6 +77,7 @@ def get_conversation(conv_id: int, claims: dict = Depends(current_claims)):
                 "name": conv.contact.name,
                 "username": conv.contact.username,
                 "avatar": conv.contact.avatar,
+                "tags": conv.contact.tags or [],
             },
             "subject": conv.subject,
             "status": conv.status,
@@ -103,6 +105,9 @@ async def reply(conv_id: int, request: Request, claims: dict = Depends(current_c
     body = data.get("body", "").strip()
     if not body:
         raise HTTPException(status_code=400, detail="Empty message")
+    from .services.keyboard import normalize_keyboard
+
+    buttons = normalize_keyboard(data.get("buttons")) if data.get("buttons") else []
     db = SessionLocal()
     try:
         conv = db.get(Conversation, conv_id)
@@ -110,14 +115,14 @@ async def reply(conv_id: int, request: Request, claims: dict = Depends(current_c
             raise HTTPException(status_code=404, detail="Conversation not found")
         account = db.get(Account, conv.account_id)
         connector = for_account(account)
-        res = connector.send(conv.contact.external_id, body)
+        res = connector.send(conv.contact.external_id, body, buttons)
         msg = Message(
             conversation_id=conv_id,
             direction="out",
             author=claims["email"],
             body=body,
             kind="text",
-            meta={"ok": res.ok, "detail": res.detail},
+            meta={"ok": res.ok, "detail": res.detail, "buttons": buttons},
             created_at=utcnow(),
         )
         db.add(msg)

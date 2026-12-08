@@ -118,10 +118,23 @@ def analytics(claims: dict = Depends(current_claims)):
 def get_settings(claims: dict = Depends(current_claims)):
     db = SessionLocal()
     try:
+        import json as _json
+
         from .db import Setting
 
         settings = db.query(Setting).all()
-        return {s.key: s.value for s in settings}
+        out = {s.key: s.value for s in settings}
+        raw_kb = out.get("welcome_keyboard", "")
+        if raw_kb:
+            try:
+                from .services.keyboard import normalize_keyboard
+
+                out["welcome_keyboard"] = normalize_keyboard(_json.loads(raw_kb))
+            except Exception:
+                out["welcome_keyboard"] = []
+        else:
+            out["welcome_keyboard"] = []
+        return out
     finally:
         db.close()
 
@@ -133,7 +146,13 @@ async def update_settings(request: Request, claims: dict = Depends(current_claim
     try:
         from .db import Setting
 
+        import json as _json
+
+        from .services.keyboard import normalize_keyboard
+
         for k, v in data.items():
+            if k == "welcome_keyboard":
+                v = _json.dumps(normalize_keyboard(v), ensure_ascii=False)
             s = db.get(Setting, k)
             if s:
                 s.value = str(v)
@@ -164,6 +183,7 @@ def list_automations(claims: dict = Depends(current_claims)):
                 "trigger_type": r.trigger_type,
                 "keywords": r.keywords,
                 "reply": r.reply,
+                "keyboard": r.keyboard or [],
                 "ai_enabled": r.ai_enabled,
                 "active": r.active,
                 "hits": r.hits,
@@ -186,12 +206,15 @@ async def create_automation(request: Request, claims: dict = Depends(current_cla
         raise HTTPException(status_code=400, detail="Invalid trigger type")
     db = SessionLocal()
     try:
+        from .services.keyboard import normalize_keyboard
+
         rule = Automation(
             name=name,
             account_id=data.get("account_id") or None,
             trigger_type=trigger,
             keywords=data.get("keywords", []),
             reply=data.get("reply", ""),
+            keyboard=normalize_keyboard(data.get("keyboard")),
             ai_enabled=bool(data.get("ai_enabled", False)),
             active=bool(data.get("active", True)),
         )
@@ -217,6 +240,10 @@ async def update_automation(rule_id: int, request: Request, claims: dict = Depen
                 setattr(rule, field, data[field])
         if "keywords" in data:
             rule.keywords = data["keywords"]
+        if "keyboard" in data:
+            from .services.keyboard import normalize_keyboard
+
+            rule.keyboard = normalize_keyboard(data["keyboard"])
         if "ai_enabled" in data:
             rule.ai_enabled = bool(data["ai_enabled"])
         if "active" in data:

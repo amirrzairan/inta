@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.7.0] — 2026-12-08
+
+### Added — bot-grade automation for every messenger
+- **Inline keyboards (دکمه‌های شیشه‌ای)** everywhere: automation rules and the welcome message can now carry rows of buttons — `{text, url}` link buttons and `{text, data}` callback buttons — stored as a single normalized JSON model (`Automation.keyboard`, auto-migrated column; `welcome_keyboard` setting). Per-platform rendering: Telegram (`reply_markup.inline_keyboard` + `callback_query` answers), Facebook (quick_replies), WhatsApp (interactive reply buttons, max 3), Slack (Block Kit actions; Interactivity Request URL = `/api/webhooks/slack`), Discord (real components via Bot token; clicks → `kind=callback` relay from `bridge/discord_relay.py` `on_interaction`), Iranian bridges (`buttons` key on `/send` payload), Instagram (numbered-text fallback).
+- **Auto-subscribers**: anyone who messages a connected channel is automatically tagged `subscriber` (no manual add); `/start` subscribes (welcome + buttons), `/stop` (or «لغو») unsubscribes with confirmation. Inbox gets a «مشترکین» filter chip; contacts pane shows a subscriber badge.
+- **Clickable quick replies in the inbox**: chips above the compose bar send the matching rule's reply (with its buttons) instantly — every platform. Buttons attached to any outgoing message render inside the chat bubble.
+- **Slack interactivity**: `POST /api/webhooks/slack` now also accepts form-encoded Interactivity payloads (`block_actions`), HMAC-verified like Events API; button clicks feed the automation engine as callbacks.
+- Discord companion (`bridge/discord_relay.py`) now also relays button clicks (`kind: callback`).
+
+### Changed
+- `BaseConnector.send()` signature is `send(external_id, text, buttons=None)`; inbox reply endpoint accepts optional `buttons`.
+- Automations list API returns `keyboard`; conversation payloads include `contact.tags`.
+- Buttons sent out are persisted on the message (`meta.buttons`) so the inbox shows exactly what the user saw.
+
+### Notes
+Production deploy: `sudo /opt/nexa/update.sh` then `sudo /opt/nexa/scripts/doctor.sh`. For Telegram set `TELEGRAM_WEBHOOK_SECRET`; for Slack set `SLACK_SIGNING_SECRET` (Events + Interactivity); register the Slack app's Interactivity Request URL to the same `/api/webhooks/slack`.
+
 ## [1.6.0] — 2026-12-08
 
 ### Added — inbound messages from every messenger, live in the unified inbox

@@ -278,6 +278,7 @@ function viewInbox() {
             <button class="chip" data-filter="open">${esc(t('open'))}</button>
             <button class="chip" data-filter="pending">${esc(t('pending'))}</button>
             <button class="chip" data-filter="closed">${esc(t('closed'))}</button>
+            <button class="chip" data-filter="subscriber">${esc(t('subscribers'))}</button>
           </div>
         </div>
         <div class="conv-list" id="conv-list"><div class="list-loading">${esc(t('loading'))}</div></div>
@@ -288,6 +289,7 @@ function viewInbox() {
           <div class="chat-head-actions" id="conv-status-actions"></div>
         </div>
         <div class="chat-messages" id="chat-messages"><div class="empty-state">${icon('message', 40)}<p>${esc(t('select_conversation'))}</p></div></div>
+        <div class="quick-chips" id="quick-chips"></div>
         <form class="reply-bar" id="reply-form">
           <input type="text" id="reply-input" placeholder="${esc(t('reply'))}" autocomplete="off" maxlength="4000">
           <button type="submit" class="btn btn-primary">${icon('send', 16)} ${esc(t('send'))}</button>
@@ -323,7 +325,8 @@ function renderConversationList() {
   const filter = window._inboxFilter || 'all';
   const items = (window._allConversations || []).filter(c => {
     if (filter === 'unread' && !(c.unread > 0)) return false;
-    if (filter !== 'all' && filter !== 'unread' && c.status !== filter) return false;
+    if (filter === 'subscriber' && !(((c.contact && c.contact.tags) || []).includes('subscriber'))) return false;
+    if (filter !== 'all' && filter !== 'unread' && filter !== 'subscriber' && c.status !== filter) return false;
     if (q) {
       const hay = `${c.contact?.name || ''} ${c.contact?.username || ''} ${c.last_snippet || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -339,9 +342,32 @@ function renderConversationList() {
     </button>`).join('') || `<div class="empty-state small">${icon('inbox', 32)}<p>${esc(t('no_data'))}</p></div>`;
 }
 
+async function loadQuickChips() {
+  const host = document.getElementById('quick-chips');
+  if (!host) return;
+  try {
+    const rules = (await api('/automations')).filter(r => r.active && (r.reply || '').trim());
+    window._quickRules = rules;
+    host.innerHTML = rules.length
+      ? `<span class="quick-chips-label">${esc(t('quick_replies'))}</span>` + rules.slice(0, 10).map(r => `<button type="button" class="quick-chip" onclick="quickReply(${r.id})" title="${esc((r.reply || '').slice(0, 80))}">${esc(r.name)}</button>`).join('')
+      : '';
+  } catch { host.innerHTML = ''; }
+}
+
+async function quickReply(ruleId) {
+  const rule = (window._quickRules || []).find(r => r.id === ruleId);
+  if (!rule || !window.currentConvId) return;
+  try {
+    const res = await api(`/inbox/conversations/${window.currentConvId}/reply`, { method: 'POST', body: { body: rule.reply, buttons: rule.keyboard || [] } });
+    toast(res.ok ? t('success') : String(res.detail || t('failed')), res.ok ? 'success' : 'warning');
+    openConversation(window.currentConvId);
+  } catch (err) { toast(err.message, 'danger'); }
+}
+
 async function openConversation(id) {
   window.currentConvId = id;
   renderConversationList();
+  loadQuickChips();
   try {
     const data = await api(`/inbox/conversations/${id}`);
     const contact = data.contact || {};
@@ -362,6 +388,7 @@ async function openConversation(id) {
       <div class="message ${m.direction === 'out' ? 'out' : 'in'}">
         <div class="message-author">${esc(m.author)} · ${esc(relTime(m.created_at))}</div>
         <div class="message-body">${esc(m.body)}</div>
+        ${msgButtonsHtml(m.meta && m.meta.buttons)}
       </div>`).join('') || `<p class="muted center">${esc(t('no_data'))}</p>`;
     box.scrollTop = box.scrollHeight;
     const pane = document.getElementById('contact-pane');
@@ -371,6 +398,7 @@ async function openConversation(id) {
           <div class="contact-name">${esc(contact.name || '—')}</div>
           <div class="contact-handle">${ICONS.at ? icon('at', 13) : ''} @${esc(contact.username || '—')}</div>
           ${data.account ? platformPill(data.account.platform) : ''}
+          ${(contact.tags || []).includes('subscriber') ? `<span class="subscriber-pill">${icon('check_circle', 12)} ${esc(t('subscriber'))}</span>` : ''}
         </div>
         <div class="contact-stats">
           <div class="contact-stat"><span class="contact-stat-value">${nf((data.messages || []).length)}</span><span class="contact-stat-label">${esc(t('messages_count'))}</span></div>
@@ -879,7 +907,7 @@ async function loadAutomations() {
     if (tbody) {
       tbody.innerHTML = rules.map(r => `
         <tr class="${r.active ? '' : 'row-muted'}">
-          <td class="cell-title">${esc(r.name)}<div class="cell-sub" title="${esc(r.reply)}">${esc((r.reply || '').slice(0, 64))}${(r.reply || '').length > 64 ? '…' : ''}</div></td>
+          <td class="cell-title">${esc(r.name)}${(r.keyboard || []).length ? ` <span class="kbd-count">${(r.keyboard || []).reduce((a, row) => a + row.length, 0)} 🔘</span>` : ''}<div class="cell-sub" title="${esc(r.reply)}">${esc((r.reply || '').slice(0, 64))}${(r.reply || '').length > 64 ? '…' : ''}</div></td>
           <td><span class="pill">${esc(r.trigger_type)}</span></td>
           <td class="cell-keywords">${esc((r.keywords || []).join('، ') || '—')}</td>
           <td class="num">${nf(r.hits)}</td>
@@ -893,6 +921,7 @@ async function loadAutomations() {
 }
 
 function openRuleModal() {
+  kbdInit('rule-kbd', []);
   modal(t('add_rule'), `
     <form id="rule-form" class="form-grid">
       <div class="form-section wide">${NX.lang === 'fa' ? 'تعریف قانون' : 'Rule definition'}</div>
@@ -901,9 +930,11 @@ function openRuleModal() {
       <label class="check wide"><input type="checkbox" id="rule-ai"> ${esc(t('ai_enabled'))}</label>
       <label class="wide">${esc(t('keywords'))}<input id="rule-keywords" placeholder="قیمت, price, cost"></label>
       <label class="wide">${esc(t('reply_text'))}<textarea id="rule-reply" rows="3" required></textarea></label>
+      <div class="form-section wide">${esc(t('rule_buttons'))}</div>
+      <div class="wide">${keyboardEditorHtml('rule-kbd', t('kbd_hint'))}</div>
     </form>`, async (values) => {
     const keywords = String(values['rule-keywords'] || '').split(/[,،]/).map(x => x.trim()).filter(Boolean);
-    const payload = { name: String(values['rule-name'] || '').trim(), trigger_type: values['rule-trigger'], keywords, reply: String(values['rule-reply'] || '').trim(), ai_enabled: !!values['rule-ai'] };
+    const payload = { name: String(values['rule-name'] || '').trim(), trigger_type: values['rule-trigger'], keywords, reply: String(values['rule-reply'] || '').trim(), ai_enabled: !!values['rule-ai'], keyboard: collectKeyboard('rule-kbd') };
     try { await api('/automations', { method: 'POST', body: payload }); toast(t('success')); loadAutomations(); }
     catch (err) { toast(err.message, 'danger'); }
   }, t('save'), { wide: true });
@@ -1078,6 +1109,67 @@ function removeMember(id) {
   });
 }
 
+
+/* ---------- Inline keyboard editor (دکمه‌های شیشه‌ای) ---------- */
+const _kbdState = {};
+function kbdInit(id, rows) { _kbdState[id] = JSON.parse(JSON.stringify(rows || [])); }
+function kbdRows(id) { return (_kbdState[id] ||= []); }
+function kbdRowsHtml(id, rows) {
+  return rows.map((row, ri) => `
+    <div class="kbd-row">
+      ${row.map((btn, bi) => `
+        <span class="kbd-btn">
+          <input class="kbd-text" value="${esc(btn.text || '')}" placeholder="${esc(t('button_label'))}" maxlength="64" autocomplete="off">
+          <select class="kbd-kind">
+            <option value="data"${btn.url ? '' : ' selected'}>${esc(t('button_data'))}</option>
+            <option value="url"${btn.url ? ' selected' : ''}>${esc(t('button_url'))}</option>
+          </select>
+          <input class="kbd-value" value="${esc(btn.url ? btn.url : (btn.data || ''))}" placeholder="${btn.url ? 'https://…' : 'price'}" maxlength="512" autocomplete="off">
+          <button type="button" class="kbd-del" onclick="removeKbdButton('${id}', ${ri}, ${bi})" title="${esc(t('remove'))}">×</button>
+        </span>`).join('')}
+      <button type="button" class="kbd-del" onclick="addKbdButton('${id}', ${ri})" title="${esc(t('add_button'))}">+</button>
+      <button type="button" class="kbd-del danger" onclick="removeKbdRow('${id}', ${ri})" title="${esc(t('remove'))}">−</button>
+    </div>`).join('')
+    + `<button type="button" class="btn btn-secondary btn-sm kbd-add-row" onclick="addKbdRow('${id}')">${icon('plus', 13)} ${esc(t('add_row'))}</button>`;
+}
+function keyboardEditorHtml(id, hint) {
+  return `<div class="kbd-editor" id="${id}">${kbdRowsHtml(id, kbdRows(id))}</div>`
+    + (hint ? `<p class="field-hint">${esc(hint)}</p>` : '');
+}
+function kbdRender(id) {
+  const host = document.getElementById(id);
+  if (host) host.innerHTML = kbdRowsHtml(id, kbdRows(id));
+}
+function kbdCollect(id) {
+  const host = document.getElementById(id);
+  if (host) {
+    const rows = [];
+    host.querySelectorAll('.kbd-row').forEach(rowEl => {
+      const btns = [];
+      rowEl.querySelectorAll('.kbd-btn').forEach(btnEl => {
+        const text = (btnEl.querySelector('.kbd-text')?.value || '').trim();
+        const kind = btnEl.querySelector('.kbd-kind')?.value || 'data';
+        const value = (btnEl.querySelector('.kbd-value')?.value || '').trim();
+        if (!text) return;
+        btns.push(kind === 'url' ? { text, url: value } : { text, data: value || text });
+      });
+      if (btns.length) rows.push(btns);
+    });
+    _kbdState[id] = rows;
+  }
+  return kbdRows(id);
+}
+function collectKeyboard(id) { return kbdCollect(id); }
+function addKbdRow(id) { const rows = kbdCollect(id); if (rows.length < 8) rows.push([{ text: '', data: '' }]); kbdRender(id); }
+function addKbdButton(id, ri) { const rows = kbdCollect(id); rows[ri] = rows[ri] || []; if (rows[ri].length < 8) rows[ri].push({ text: '', data: '' }); kbdRender(id); }
+function removeKbdRow(id, ri) { const rows = kbdCollect(id); rows.splice(ri, 1); kbdRender(id); }
+function removeKbdButton(id, ri, bi) { const rows = kbdCollect(id); if (rows[ri]) { rows[ri].splice(bi, 1); if (!rows[ri].length) rows.splice(ri, 1); } kbdRender(id); }
+function msgButtonsHtml(buttons) {
+  const rows = Array.isArray(buttons) ? buttons : [];
+  if (!rows.length) return '';
+  return `<div class="msg-kbd">${rows.map(row => `<div class="msg-kbd-row">${row.map(b => `<span class="msg-kbd-btn" title="${esc(b.url ? b.url : 'callback: ' + (b.data || ''))}">${esc(b.text)}${b.url ? ' ↗' : ''}</span>`).join('')}</div>`).join('')}</div>`;
+}
+
 /* ================================================================== */
 /* Settings                                                            */
 /* ================================================================== */
@@ -1092,6 +1184,8 @@ function viewSettings() {
           <label class="wide">Model<input id="set-model" placeholder="gpt-4o-mini"></label>
           <label class="wide">System Prompt<textarea id="set-system" rows="3"></textarea></label>
           <label class="wide">${esc(t('welcome_text'))}<textarea id="set-welcome" rows="2"></textarea></label>
+          <div class="form-section wide">${esc(t('welcome_buttons'))}</div>
+          <div class="wide">${keyboardEditorHtml('welcome-kbd', t('kbd_hint'))}</div>
           <div class="wide"><button type="submit" class="btn btn-primary">${icon('check', 16)} ${esc(t('save_settings'))}</button></div>
         </form>
       </div>
@@ -1124,6 +1218,8 @@ async function loadSettings() {
     const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
     set('set-base-url', s.ai_base_url); set('set-api-key', s.ai_api_key); set('set-model', s.ai_model);
     set('set-system', s.ai_system_prompt); set('set-welcome', s.welcome_text);
+    kbdInit('welcome-kbd', Array.isArray(s.welcome_keyboard) ? s.welcome_keyboard : []);
+    kbdRender('welcome-kbd');
   } catch (err) { toast(err.message, 'danger'); }
   fetch('/healthz').then(r => r.json()).then(h => {
     const el = document.getElementById('about-health');
@@ -1141,7 +1237,7 @@ async function saveSettingsForm(e) {
   e.preventDefault();
   const val = id => (document.getElementById(id)?.value || '').trim();
   try {
-    await api('/settings', { method: 'PUT', body: { ai_base_url: val('set-base-url'), ai_api_key: val('set-api-key'), ai_model: val('set-model'), ai_system_prompt: val('set-system'), welcome_text: val('set-welcome') } });
+    await api('/settings', { method: 'PUT', body: { ai_base_url: val('set-base-url'), ai_api_key: val('set-api-key'), ai_model: val('set-model'), ai_system_prompt: val('set-system'), welcome_text: val('set-welcome'), welcome_keyboard: collectKeyboard('welcome-kbd') } });
     toast(t('success'));
   } catch (err) { toast(err.message, 'danger'); }
 }

@@ -5,7 +5,7 @@
 > مدیریت حرفه‌ای شبکه‌های اجتماعی — اینستاگرام، واتساپ و تلگرام — در یک پنل Self-hosted.
 > FastAPI + SQLAlchemy + SPA بدون build · تم دارک/لایت · RTL فارسی/انگلیسی · اتوماسیون هوشمند AI
 
-![version](https://img.shields.io/badge/version-1.6.0-indigo)
+![version](https://img.shields.io/badge/version-1.7.0-indigo)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 
@@ -15,11 +15,22 @@
 
 > 🌐 **آدرس نمونه ( production واقعی):** [https://insta.amirrezasalehi.ir/](https://insta.amirrezasalehi.ir/)
 
+## جدید در v1.7.0 — دکمه‌های شیشه‌ای تلگرام در هر پیام‌رسان + مشترکین خودکار
+
+- **Inline keyboard (دکمه‌های شیشه‌ای)** روی قوانین اتوماسیون و پیام خوش‌آمدگویی؛ رندر بومی در تلگرام/فیسبوک/واتساپ/اسلاک/دیسکورد و fallback متنی در اینستاگرام/Iranian bridges.
+- **مشترکین خودکار**: هرکس پیام بدهد تگ `subscriber` می‌گیرد؛ `/start` عضویت + خوش‌آمدگویی (با دکمه)، `/stop` لغو عضویت؛ چیپ فیلتر «مشترکین» در اینباکس.
+- **پاسخ‌های سریع قابل‌کلیک** بالای کادر نوشتن اینباکس (همهٔ پلتفرم‌ها) + نمایش دکمه‌ها داخل حباب پیام + مستقل از تلگرام.
+- تلگرام: کلیک دکمه (`callback_query`) هم به automation می‌خورد؛ اسلاک: Interactivity روی همان endpoint؛ دیسکورد: کلیک دکمه از طریق companion relay.
+
+<details><summary>اگر از v1.6.0 به بالا می‌آی…</summary>
+
 ## جدید در v1.6.0 — پیام ورودی از همهٔ پیام‌رسان‌ها + تاریخ شمسی
 
 - **Inbound یکپارچه**: فیسبوک (Messenger) و اسلاک (Events API با امضای HMAC) اضافه شدند؛ تلگرام/اینستاگرام/واتساپ/فیسبوک/اسلاک/ایرانی (bridge) و **دیسکورد** از طریق `bridge/discord_relay.py` (companion با Gateway) همگی به اینباکس وصل می‌شوند و automation اجرا می‌شود.
 - **اعلان لحظه‌ای پیام جدید**: toast با نام پلتفرم + Notification مرورگر + رفرش زندهٔ اینباکس + badge روی عنوان تب؛ **لوگوی هر پیام‌رسان کنار آواتار** در لیست مکالمات، پنل مخاطب و هدر چت.
 - **تاریخ شمسی (تقویم جلالی)** در همه‌جا — شامل بازنویسی کامل گرید تقویم زمان‌بندی به Solar Hijri (هفته از شنبه).
+
+</details>
 
 <details><summary>اگر از v1.5.0 به بالا می‌آی…</summary>
 
