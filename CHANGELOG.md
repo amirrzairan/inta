@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1] — 2026-12-08
+
+### Fixed
+- `install.sh`: nginx is now started/enabled (`systemctl enable --now nginx`) right after package install and before any config reload; `reload nginx` replaced with `reload-or-restart` via a guarded `nginx_up()` helper — fixes "nginx.service is not active, cannot reload" on fresh/minimal Ubuntu images.
+- Added `openssl` and `ca-certificates` to the apt package list (used for random secret generation).
+- Installer waits for `127.0.0.1:8080/healthz` and prints `journalctl` hint if the app fails to boot.
+- Clear ERR trap with actionable diagnostics; fail fast with a helpful message when systemd is unavailable (Docker).
+- Optional offline install: if `vendor/wheels/` exists in the repo (or `NEXA_PIP_FIND_LINKS` is set), pip installs from that wheelhouse instead of PyPI.
+
 ## [1.1.0] — 2026-12-08
 
 ### Added

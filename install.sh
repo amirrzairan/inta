@@ -10,15 +10,40 @@ EMAIL="${2:-}"
 APP_DIR="${APP_DIR:-/opt/nexa}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+export DEBIAN_FRONTEND=noninteractive
+
+# Clear, actionable error instead of an unexplained abort.
+trap 'echo "" >&2; echo "!! Installation failed at: ${BASH_COMMAND}" >&2; echo "!! Check the output above. Common fixes: sudo nginx -t · sudo systemctl status nginx · sudo ss -ltnp | grep -E \":80|:443\"" >&2' ERR
+
 if [[ $EUID -ne 0 ]]; then echo "Run as root (sudo)" >&2; exit 1; fi
 if [[ -z "$DOMAIN" || -z "$EMAIL" ]]; then
   echo "Usage: sudo ./install.sh <domain> <email-for-letsencrypt>" >&2
   exit 1
 fi
 
+# systemd is required — fail fast with a helpful message in Docker/WSL etc.
+if ! command -v systemctl >/dev/null; then
+  echo "!! systemctl not found — this installer targets systemd-based Ubuntu/Debian." >&2
+  echo "!! Inside Docker use: docker compose up -d --build" >&2
+  exit 1
+fi
+
+# Helper: make sure nginx is running even if it never started at package install.
+nginx_up() {
+  systemctl enable --now nginx >/dev/null 2>&1 || true
+  if nginx -t; then
+    systemctl reload-or-restart nginx
+  else
+    echo "!! nginx config test failed — fix the config and run: sudo nginx -t && sudo systemctl restart nginx" >&2
+    return 1
+  fi
+}
+
 echo "==> Installing OS packages"
 apt-get update
-apt-get install -y python3 python3-venv python3-pip nginx certbot python3-certbot-nginx ufw rsync curl
+apt-get install -y python3 python3-venv python3-pip nginx certbot python3-certbot-nginx ufw rsync curl openssl ca-certificates
+# Fresh installs (or policy-rc.d in minimal images) may leave nginx stopped — make sure it is up.
+systemctl enable --now nginx || true
 
 echo "==> Creating nexa system user"
 id -u nexa &>/dev/null || useradd -r -m -s /usr/sbin/nologin nexa
@@ -37,7 +62,16 @@ chown -R nexa:nexa "$APP_DIR"
 echo "==> Creating Python venv & installing dependencies"
 python3 -m venv "$APP_DIR/.venv"
 "$APP_DIR/.venv/bin/pip" install --upgrade pip
-"$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt"
+# Optional offline wheelhouse committed to the repo (vendor/wheels) or provided via env var.
+PIP_FLAGS=()
+if [[ -d "$APP_DIR/vendor/wheels" ]]; then
+  echo "Using offline wheelhouse at $APP_DIR/vendor/wheels"
+  PIP_FLAGS=(--find-links "$APP_DIR/vendor/wheels" --no-index)
+elif [[ -n "${NEXA_PIP_FIND_LINKS:-}" ]]; then
+  echo "Using wheelhouse from NEXA_PIP_FIND_LINKS=$NEXA_PIP_FIND_LINKS"
+  PIP_FLAGS=(--find-links "$NEXA_PIP_FIND_LINKS")
+fi
+"$APP_DIR/.venv/bin/pip" install "${PIP_FLAGS[@]}" -r "$APP_DIR/requirements.txt"
 
 echo "==> Generating .env (random secrets)"
 if [[ ! -f "$APP_DIR/.env" ]]; then
@@ -70,6 +104,19 @@ sed -i "s|/opt/nexa|$APP_DIR|g" /etc/systemd/system/nexa.service /etc/systemd/sy
 systemctl daemon-reload
 systemctl enable --now nexa
 
+echo "==> Waiting for the app to answer on 127.0.0.1:8080"
+APP_OK=0
+for _ in $(seq 1 20); do
+  if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then APP_OK=1; break; fi
+  sleep 2
+done
+if [[ "$APP_OK" != "1" ]]; then
+  echo "!! App did not become healthy — inspect: journalctl -u nexa -n 80 --no-pager" >&2
+  echo "!! Continuing anyway so TLS can still be issued (renew later after fixing the app)." >&2
+else
+  echo "App is healthy."
+fi
+
 echo "==> Configuring Nginx (HTTP first, then TLS via certbot)"
 # Phase 1: HTTP-only site so the ACME HTTP-01 challenge can be served.
 cat > /etc/nginx/sites-available/nexa <<EOF
@@ -94,14 +141,14 @@ server {
 EOF
 mkdir -p /var/www/certbot
 ln -sf /etc/nginx/sites-available/nexa /etc/nginx/sites-enabled/nexa
-nginx -t && systemctl reload nginx
+nginx_up
 
 # Phase 2: issue certificate and switch to full HTTPS config.
 certbot certonly --webroot -w /var/www/certbot -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL"
 cp "$APP_DIR/deploy/nginx-host.conf" /etc/nginx/sites-available/nexa
 sed -i "s|server_name _;|server_name $DOMAIN;|g" /etc/nginx/sites-available/nexa
 sed -i "s|/etc/letsencrypt/live/nexa/|/etc/letsencrypt/live/$DOMAIN/|g" /etc/nginx/sites-available/nexa
-nginx -t && systemctl reload nginx
+nginx_up
 
 echo "==> Configuring UFW firewall"
 ufw allow OpenSSH
