@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Nexa Social Suite — Ubuntu/Debian installer (systemd + Nginx + Let's Encrypt)
-# Usage:  sudo ./install.sh yourdomain.com admin@yourdomain.com
+# Usage:  sudo ./install.sh insta.amirrezasalehi.ir admin@insta.amirrezasalehi.ir
 # =============================================================================
 set -euo pipefail
 
