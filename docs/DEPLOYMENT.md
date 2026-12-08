@@ -75,6 +75,19 @@ docker compose --profile bridge up -d
 | `TELEGRAM_WEBHOOK_SECRET` | — | اگر تنظیم شود، هدر `X-Telegram-Bot-Api-Secret-Token` الزامی است |
 | `NEXA_DATA_DIR` | `./data` | مسیر داده (دیتابیس، مدیا، secrets) |
 
+## ۳.۱ نصب کاملاً آفلاین (wheelhouse اختیاری در مخزن)
+
+پکیج‌های سیستمی (`nginx`، `certbot`، `python3`…) از مخازن apt می‌آیند و برای نصب بدون اینترنت باید خود apt با mirror داخلی پیکربندی شود. ولی وابستگی‌های Python را می‌توان واقعاً داخل مخزن commit کرد تا نصب بدون PyPI انجام شود:
+
+```bash
+# روی سیستمی با همان معماری و نسخه پایتون (مثلاً Ubuntu 24.04 / Python 3.12):
+mkdir -p vendor/wheels
+.venv/bin/pip download -r requirements.txt -d vendor/wheels
+git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
+```
+
+از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
+
 ## ۴) مرجع API (v1.1.0)
 
 احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
@@ -171,6 +184,7 @@ sudo systemctl restart nexa
 
 | علامت | علت | راه‌حل |
 |---|---|---|
+| nginx.service is not active, cannot reload | nginx تازه نصب شده یا نیفتاده | از v1.1.1 نصب‌کننده خودش `enable --now nginx` می‌زند؛ روی نسخه‌های قدیمی‌تر: `sudo systemctl start nginx && sudo ./install.sh ...` |
 | 502 Bad Gateway | اپ نیفتاده | `systemctl status nexa` → `journalctl -u nexa -n 50` |
 | لاگین خطای 401 | رمز عوض شده یا دیتابیس تازه | اگر admin ندارید: `sqlite3 data/nexa.db "select email,role from users"` |
 | وبهوک تلگرام نمی‌رسد | URL/secret اشتباه یا فایروال | `getWebhookInfo` تلگرام را چک کنید؛ 443 باز باشد |
