@@ -48,6 +48,19 @@ function viewDashboard() {
       <button class="qa-btn" onclick="navigate('#automations')">${icon('automations', 17)}<span>${NX.lang === 'fa' ? 'اتوماسیون' : 'Automation'}</span></button>
       <button class="qa-btn" onclick="navigate('#analytics')">${icon('analytics', 17)}<span>${NX.lang === 'fa' ? 'تحلیل عملکرد' : 'Analytics'}</span></button>
     </div>
+    <div class="dash-strip" id="dash-strip" aria-label="${NX.lang === 'fa' ? 'خلاصهٔ امروز' : 'Today at a glance'}">
+      <span class="dash-strip-title">${NX.lang === 'fa' ? 'خلاصهٔ امروز' : 'Today'}</span>
+      <div class="dash-strip-items">
+        <span class="dash-strip-item"><span class="strip-ic strip-green">${icon('check_circle', 14)}</span>${NX.lang === 'fa' ? 'منتشرشده' : 'Published'} <b id="dash-today-published">—</b></span>
+        <span class="dash-strip-item"><span class="strip-ic strip-indigo">${icon('schedule', 14)}</span>${NX.lang === 'fa' ? 'در صف زمان‌بندی' : 'Scheduled'} <b id="dash-today-scheduled">—</b></span>
+        <span class="dash-strip-item"><span class="strip-ic strip-amber">${icon('message', 14)}</span>${NX.lang === 'fa' ? 'پیام خوانده‌نشده' : 'Unread'} <b id="dash-today-unread">—</b></span>
+        <span class="dash-strip-item"><span class="strip-ic strip-cyan">${icon('trending_up', 14)}</span>${NX.lang === 'fa' ? 'ریچ آخرین روز' : 'Last-day reach'} <b id="dash-today-reach">—</b></span>
+      </div>
+      <span class="dash-strip-side"><span class="muted dash-updated" id="dash-updated-at"></span>
+        <button class="icon-btn dash-refresh" id="dash-refresh" onclick="refreshDashboard()" title="${NX.lang === 'fa' ? 'به‌روزرسانی داده‌ها' : 'Refresh data'}" aria-label="${NX.lang === 'fa' ? 'به‌روزرسانی' : 'Refresh'}">${icon('refresh', 16)}</button>
+      </span>
+    </div>
+    <div id="dash-onboard"></div>
     <div class="dash-grid">
       <div class="card">
         <div class="card-header"><div class="card-title">${icon('analytics', 16)}<h3>${esc(t('reach_trend'))}</h3></div><a class="card-link" href="#analytics">${esc(t('analytics'))} ${icon('chevron_left', 14)}</a></div>
@@ -90,12 +103,42 @@ async function loadDashboard() {
   const engPrev7 = engSeries.slice(-14, -7).reduce((a, b) => a + b, 0);
   const followersDelta = metrics.length > 1 ? metrics[metrics.length - 1].followers - metrics[0].followers : null;
 
+  // Today at a glance
+  const todayStr = new Date().toDateString();
+  const publishedToday = posts.filter(p => p.status === 'published' && p.published_at && new Date(p.published_at).toDateString() === todayStr).length;
+  const scheduledCount = posts.filter(p => p.status === 'scheduled').length;
+  const lastDayReach = metrics.length ? (metrics[metrics.length - 1].reach || 0) : 0;
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('dash-today-published', nf(publishedToday));
+  setTxt('dash-today-scheduled', nf(scheduledCount));
+  setTxt('dash-today-unread', nf(overview ? (overview.unread_messages || 0) : 0));
+  setTxt('dash-today-reach', compact(lastDayReach));
+  const updatedEl = document.getElementById('dash-updated-at');
+  if (updatedEl) updatedEl.textContent = (NX.lang === 'fa' ? 'به‌روزرسانی: ' : 'Updated: ') + new Date().toLocaleTimeString(NX.lang === 'fa' ? 'fa-IR' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+
+  // Onboarding CTA when no channels are connected yet
+  const onboardEl = document.getElementById('dash-onboard');
+  if (onboardEl) {
+    onboardEl.innerHTML = accounts.length ? '' : `
+      <div class="onboard-card">
+        <span class="onboard-rocket">${icon('rocket', 26)}</span>
+        <div class="onboard-text">
+          <h3>${NX.lang === 'fa' ? 'هنوز هیچ کانالی وصل نکرده‌اید' : 'No channels connected yet'}</h3>
+          <p>${NX.lang === 'fa' ? 'اولین کانالتان (تلگرام، اینستاگرام، واتساپ…) را از «مرکز اتصال» در کمتر از ۵ دقیقه وصل کنید.' : 'Connect your first channel (Telegram, Instagram, WhatsApp…) from the Connection center in under 5 minutes.'}</p>
+        </div>
+        <div class="onboard-actions">
+          <button class="btn btn-primary btn-sm" onclick="navigate('#accounts')">${icon('accounts', 15)} ${NX.lang === 'fa' ? 'مرکز اتصال' : 'Connection center'}</button>
+          <button class="btn btn-ghost btn-sm onboard-ghost" onclick="navigate('#studio')">${icon('studio', 15)} ${NX.lang === 'fa' ? 'ساخت پست' : 'Create post'}</button>
+        </div>
+      </div>`;
+  }
+
   const kpiEl = document.getElementById('kpi-grid');
   if (kpiEl && overview) {
     const cards = [
-      { icon: 'team', tone: 'indigo', label: t('kpi_followers'), raw: overview.followers, fmt: 'compact', sub: `${nf(overview.accounts)} ${t('accounts')}`, delta: followersDelta, deltaRaw: followersDelta },
-      { icon: 'trending_up', tone: 'green', label: t('kpi_reach'), raw: overview.reach_30d, fmt: 'compact', sub: '30d', delta: pctDelta(last7, prev7) },
-      { icon: 'spark', tone: 'amber', label: t('kpi_engagement'), raw: engLast7, fmt: 'compact', sub: NX.lang === 'fa' ? '۷ روز اخیر' : 'last 7d', delta: pctDelta(engLast7, engPrev7) },
+      { icon: 'team', tone: 'indigo', label: t('kpi_followers'), raw: overview.followers, fmt: 'compact', sub: `${nf(overview.accounts)} ${t('accounts')}`, delta: followersDelta, deltaRaw: followersDelta, spark: metrics.map(m => m.followers) },
+      { icon: 'trending_up', tone: 'green', label: t('kpi_reach'), raw: overview.reach_30d, fmt: 'compact', sub: '30d', delta: pctDelta(last7, prev7), spark: reachSeries },
+      { icon: 'spark', tone: 'amber', label: t('kpi_engagement'), raw: engLast7, fmt: 'compact', sub: NX.lang === 'fa' ? '۷ روز اخیر' : 'last 7d', delta: pctDelta(engLast7, engPrev7), spark: engSeries },
       { icon: 'message', tone: 'rose', label: t('kpi_messages'), raw: overview.unread_messages, fmt: 'nf', sub: `${nf(overview.open_conversations)} ${t('open')}` }
     ];
     kpiEl.innerHTML = cards.map(k => `
@@ -104,6 +147,7 @@ async function loadDashboard() {
         <div class="kpi-value" data-count="${k.raw || 0}" data-fmt="${k.fmt}">0</div>
         <div class="kpi-label">${esc(k.label)}</div>
         <div class="kpi-sub">${esc(k.sub)}</div>
+        ${Array.isArray(k.spark) && k.spark.length >= 2 ? `<div class="kpi-spark">${sparkline(k.spark.slice(-14), 96, 26)}</div>` : ''}
       </div>`).join('');
     kpiEl.querySelectorAll('.kpi-value[data-count]').forEach(el => {
       animateNumber(el, Number(el.dataset.count), el.dataset.fmt === 'nf' ? nf : compact, 900);
@@ -143,6 +187,12 @@ async function loadDashboard() {
       <tr><td class="cell-title">${esc(p.title || '(بدون عنوان)')}</td><td>${statusPill(p.status)}</td><td class="num">${esc(fmtDate(p.scheduled_at || p.published_at || p.created_at))}</td></tr>`).join('')
       || `<tr><td colspan="3" class="muted">${esc(t('no_data'))}</td></tr>`;
   }
+}
+
+async function refreshDashboard() {
+  const btn = document.getElementById('dash-refresh');
+  if (btn) btn.classList.add('spinning');
+  try { await loadDashboard(); } finally { const b = document.getElementById('dash-refresh'); if (b) b.classList.remove('spinning'); }
 }
 
 /* ================================================================== */
@@ -397,6 +447,7 @@ async function loadAccounts() {
       tbody.innerHTML = data.map(a => `
         <tr><td>${platformPill(a.platform)}</td><td class="cell-title">${esc(a.title)}</td><td class="mono">${esc(a.handle || '—')}</td><td>${statusPill(a.status)}</td><td class="num">${esc(compact(a.followers))}</td>
           <td class="row-actions"><button class="btn btn-secondary btn-sm" onclick="testAccount(${a.id})">${esc(t('test'))}</button>
+          <button class="btn btn-ghost btn-sm" onclick="openEditAccountModal(${a.id})" aria-label="${NX.lang === 'fa' ? 'ویرایش کانال' : 'Edit channel'}" title="${NX.lang === 'fa' ? 'ویرایش کانال' : 'Edit channel'}">${icon('edit', 15)} ${NX.lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
           <button class="btn btn-ghost btn-sm danger-text" onclick="deleteAccount(${a.id})" aria-label="${esc(t('remove'))}">${icon('trash', 15)}</button></td></tr>`).join('')
         || `<tr><td colspan="6" class="muted">${esc(t('no_data'))}</td></tr>`;
     }
@@ -446,6 +497,46 @@ function syncAccountForm() {
     const hints = { instagram: 'ig-user-id (17841400000000000)', whatsapp: 'phone_number_id', telegram: 'chat_id یا @channel', facebook: 'page_id', discord: 'channel_id', slack: 'C0123456789', bale: 'chat_id', rubika: 'chat_id', eitaa: 'chat_id', soroush: 'chat_id' };
     ext.placeholder = hints[platform] || 'external id';
   }
+}
+
+async function openEditAccountModal(id) {
+  let account = null;
+  try {
+    const data = await api('/accounts');
+    account = (data || []).find(a => String(a.id) === String(id)) || null;
+  } catch (err) { toast(err.message, 'danger'); return; }
+  if (!account) { toast(NX.lang === 'fa' ? 'کانال پیدا نشد' : 'Channel not found', 'warning'); return; }
+  const isBridge = account.mode === 'bridge';
+  const blankHint = NX.lang === 'fa' ? 'خالی = بدون تغییر' : 'blank = keep current';
+  modal(NX.lang === 'fa' ? 'ویرایش کانال' : 'Edit channel', `
+    <form id="account-edit-form" class="form-grid">
+      <div class="form-section wide">${NX.lang === 'fa' ? 'پلتفرم (غیرقابل‌تغییر)' : 'Platform (locked)'}</div>
+      <label>Platform<input id="edit-platform" value="${esc(PLATFORM_META[account.platform]?.label || account.platform)}" disabled></label>
+      <label>Mode<input value="${esc(account.mode === 'official' ? 'Official API' : 'Bridge')}" disabled></label>
+      <div class="form-section wide">${NX.lang === 'fa' ? 'مشخصات کانال' : 'Channel details'}</div>
+      <label>${esc(t('title'))}<input id="edit-title" value="${esc(account.title || '')}" required></label>
+      <label>${esc(t('handle'))}<input id="edit-handle" value="${esc(account.handle || '')}" placeholder="@handle"></label>
+      <label class="wide">External ID<input id="edit-ext" value="${esc(account.external_id || '')}" placeholder="ig-user-id / chat_id / channel_id"></label>
+      <div class="form-section wide">${NX.lang === 'fa' ? 'اعتبارنامه‌ها (خالی بگذارید = بدون تغییر)' : 'Credentials (blank = keep current)'}</div>
+      <label class="wide">Access Token<input id="edit-token" type="password" autocomplete="new-password" placeholder="${account.has_access_token ? (NX.lang === 'fa' ? '✓ ذخیره شده — ' : '✓ saved — ') : ''}${esc(blankHint)}"></label>
+      <label>Bridge URL<input id="edit-bridge-url" value="${esc(account.bridge_url || '')}" placeholder="http://127.0.0.1:9099"></label>
+      <label>Bridge Token<input id="edit-bridge-token" type="password" autocomplete="new-password" placeholder="${account.has_bridge_token ? (NX.lang === 'fa' ? '✓ ذخیره شده — ' : '✓ saved — ') : ''}${esc(blankHint)}"></label>
+      <p class="form-note wide">${icon('shield', 13)} ${NX.lang === 'fa' ? 'توکن فعلی هرگز نمایش داده نمی‌شود؛ فقط در صورت وارد کردن مقدار جدید جایگزین می‌شود.' : 'The stored token is never shown; it is replaced only if you enter a new value.'}</p>
+    </form>`, async (values) => {
+    const payload = {
+      title: values['edit-title'],
+      handle: values['edit-handle'],
+      external_id: values['edit-ext'],
+      bridge_url: values['edit-bridge-url']
+    };
+    if ((values['edit-token'] || '').trim()) payload.access_token = values['edit-token'].trim();
+    if ((values['edit-bridge-token'] || '').trim()) payload.bridge_token = values['edit-bridge-token'].trim();
+    try {
+      await api(`/accounts/${id}`, { method: 'PUT', body: payload });
+      toast(NX.lang === 'fa' ? 'کانال ذخیره شد' : 'Channel saved');
+      loadAccounts();
+    } catch (err) { toast(err.message, 'danger'); }
+  }, t('save'), { wide: true });
 }
 
 const CONNECTOR_GUIDES = {

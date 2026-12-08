@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.0] — 2026-12-08
+
+### Added — channel editing in the connection section
+- Every channel row in **Channels** now has **«ویرایش / Edit»**: editable title, handle, external_id, bridge_url — platform and mode are locked (safe). Stored tokens are never displayed; leaving the token field blank keeps the current one (placeholder shows "✓ ذخیره شده / saved" when set).
+- `GET/POST/PUT /api/accounts{,/{id}}` responses now include `bridge_url` and non-secret `has_access_token` / `has_bridge_token` flags.
+
+### Fixed — credential wipe on empty token fields
+- `PUT /api/accounts/{id}` previously encrypted and stored an **empty** token when the form submitted a blank `access_token`/`bridge_token`, silently breaking the connection. Blank now means "keep stored token" (verified: encrypted token unchanged across a blank PUT).
+- `external_id` is now editable via PUT (previously ignored).
+
+### Changed — dashboard improvements
+- **«خلاصهٔ امروز / Today at a glance»** strip: published today · scheduled queue · unread messages · last-day reach, plus a manual **refresh** button with spinner and an "Updated at HH:MM" stamp.
+- **KPI sparklines**: followers / reach / engagement cards now render a 14-point trend line.
+- **Onboarding card**: when no channels are connected, a prominent CTA points to the Connection center and Studio (hidden once a channel exists).
+
+### Notes
+No credentials in the repo. Production deploy: `sudo /opt/nexa/update.sh` then `sudo /opt/nexa/scripts/doctor.sh`.
+
 ## [1.4.0] — 2026-12-08
 
 ### Changed — rebrand: **ARST** (کاری از امیررضا صالحی)
