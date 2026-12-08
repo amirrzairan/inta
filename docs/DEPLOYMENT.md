@@ -144,9 +144,9 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
 
-## ۴) مرجع API (v1.7.0)
+## ۴) مرجع API (v2.2.0)
 
-احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
+احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register`، `POST /api/public/contact` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
 
 > **ثبت‌نام عمومی (self-signup)** از `/register` یا API فعال است؛ هر حساب جدید با نقش `member` ساخته می‌شود. برای غیرفعال‌سازی در `.env` خط `NEXA_OPEN_SIGNUP=0` را بگذارید و `sudo systemctl restart nexa` کنید.
 
@@ -199,6 +199,12 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 | POST | `/api/uploads` | آپلود مدیا (multipart، سقف ۳۰MB، پسوند مجاز) |
 | GET | `/api/analytics` | accounts + سری metrics اخیر |
 | GET/PUT | `/api/settings` | تنظیمات کلید-مقدار (کلیدهای AI در اینجا) |
+
+### Public website — `/api/public`
+| متد | مسیر | توضیح |
+|---|---|---|
+| POST | `/api/public/contact` | فرم عمومی تماس؛ validation + honeypot + rate limit، ذخیره در `website_messages` |
+| GET | `/api/public/contact/messages` | پیام‌های تماس اخیر (فقط owner/admin) |
 
 ### Webhooks — عمومی با راز
 | متد | مسیر | تأیید |

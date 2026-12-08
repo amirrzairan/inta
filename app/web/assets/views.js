@@ -491,22 +491,33 @@ async function loadAccounts() {
   } catch (err) {
     if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">${esc(err.message)}</td></tr>`;
   }
+  maybeOpenRequestedConnector();
 }
 
-function openAccountModal() {
-  modal(t('accounts'), `
-    <form id="account-form" class="form-grid">
-      <div class="form-section wide">${NX.lang === 'fa' ? 'پلتفرم و حالت اتصال' : 'Platform & mode'}</div>
-      <label>Platform<select id="acc-platform" required onchange="syncAccountForm()"><optgroup label="${NX.lang === 'fa' ? 'جهانی' : 'International'}"><option value="telegram">Telegram</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="discord">Discord</option><option value="slack">Slack</option></optgroup><optgroup label="${NX.lang === 'fa' ? 'ایرانی (از طریق bridge)' : 'Iranian (via bridge)'}"><option value="bale">Bale</option><option value="rubika">Rubika</option><option value="eitaa">Eitaa</option><option value="soroush">Soroush</option></optgroup></select></label>
-      <label>Mode<select id="acc-mode"><option value="official">Official API</option><option value="bridge">Bridge</option></select></label>
-      <div class="form-section wide">${NX.lang === 'fa' ? 'مشخصات کانال' : 'Channel details'}</div>
-      <label>${esc(t('title'))}<input id="acc-title" required></label>
-      <label>${esc(t('handle'))}<input id="acc-handle" placeholder="@handle"></label>
-      <label class="wide">External ID<input id="acc-ext" placeholder="ig_user_id / chat_id / phone_number_id"></label>
-      <div class="form-section wide">${NX.lang === 'fa' ? 'اعتبارنامه‌ها (رمزنگاری‌شده ذخیره می‌شود)' : 'Credentials (stored encrypted)'}</div>
-      <label class="wide">Access Token<input id="acc-token" type="password" autocomplete="off"></label>
-      <label>Bridge URL<input id="acc-bridge-url" placeholder="http://127.0.0.1:9099"></label>
-      <label>Bridge Token<input id="acc-bridge-token" type="password" autocomplete="off"></label>
+function openAccountModal(initialPlatform = '') {
+  const fa = NX.lang === 'fa';
+  const dialog = modal(fa ? 'اتصال کانال جدید' : 'Connect a new channel', `
+    <div class="connector-intro">
+      <div class="connector-intro-icon">${icon('accounts', 20)}</div>
+      <div><strong>${fa ? 'کانال را به فضای کاری ARST متصل کنید' : 'Connect a channel to your ARST workspace'}</strong><p>${fa ? 'اطلاعات اتصال رمزنگاری می‌شود و توکن‌ها بعد از ذخیره دوباره نمایش داده نخواهند شد.' : 'Connection data is encrypted and stored tokens are never displayed again.'}</p></div>
+    </div>
+    <form id="account-form" class="form-grid connector-form">
+      <div class="form-section wide"><span class="form-section-number">۱</span><span><b>${fa ? 'پلتفرم و روش اتصال' : 'Platform & connection method'}</b><small>${fa ? 'ابتدا سرویس مقصد را انتخاب کنید.' : 'Choose the destination service first.'}</small></span></div>
+      <label><span>${fa ? 'پلتفرم' : 'Platform'} <em>*</em></span><select class="input" id="acc-platform" required onchange="syncAccountForm()"><optgroup label="${fa ? 'سرویس‌های جهانی' : 'International'}"><option value="telegram">Telegram</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="discord">Discord</option><option value="slack">Slack</option></optgroup><optgroup label="${fa ? 'پیام‌رسان‌های ایرانی (Bridge)' : 'Iranian messengers (Bridge)'}"><option value="bale">Bale</option><option value="rubika">Rubika</option><option value="eitaa">Eitaa</option><option value="soroush">Soroush</option></optgroup></select></label>
+      <label><span>${fa ? 'روش اتصال' : 'Connection mode'}</span><select class="input" id="acc-mode" disabled><option value="official">${fa ? 'API رسمی' : 'Official API'}</option><option value="bridge">Bridge</option></select></label>
+      <div class="connection-summary wide" id="connection-summary" aria-live="polite"></div>
+
+      <div class="form-section wide"><span class="form-section-number">۲</span><span><b>${fa ? 'مشخصات کانال' : 'Channel identity'}</b><small>${fa ? 'نامی انتخاب کنید که برای اعضای تیم واضح باشد.' : 'Use a name your whole team will recognize.'}</small></span></div>
+      <label><span>${esc(t('title'))} <em>*</em></span><input class="input" id="acc-title" required maxlength="160" placeholder="${fa ? 'مثلاً کانال فروش' : 'e.g. Sales channel'}"></label>
+      <label><span>${esc(t('handle'))}</span><input class="input ltr-field" id="acc-handle" maxlength="160" placeholder="@handle" spellcheck="false"></label>
+      <label class="wide"><span>${fa ? 'شناسه کانال' : 'External ID'} <em>*</em></span><input class="input ltr-field" id="acc-ext" maxlength="255" placeholder="chat_id / channel_id" required></label>
+      <p class="field-help wide" id="external-id-help">${fa ? 'شناسه را از تنظیمات پلتفرم یا راهنمای اتصال همان سرویس بردارید.' : 'Copy this identifier from the platform settings or its connection guide.'}</p>
+
+      <div class="form-section wide"><span class="form-section-number">۳</span><span><b>${fa ? 'اعتبارنامهٔ امن' : 'Secure credentials'}</b><small id="credential-section-help">${fa ? 'توکن API رسمی سرویس را وارد کنید.' : 'Enter the platform official API token.'}</small></span></div>
+      <label class="wide official-field"><span>${fa ? 'توکن دسترسی' : 'Access token'} <em>*</em></span><div class="secret-input"><input class="input ltr-field" id="acc-token" type="password" autocomplete="new-password" spellcheck="false" placeholder="••••••••••••••••" required><button type="button" class="secret-toggle" data-secret-toggle="acc-token" aria-label="${fa ? 'نمایش توکن' : 'Show token'}">${icon('eye', 15)}</button></div></label>
+      <label class="bridge-field"><span>Bridge URL <em>*</em></span><input class="input ltr-field" id="acc-bridge-url" type="url" placeholder="http://127.0.0.1:9099" spellcheck="false"></label>
+      <label class="bridge-field"><span>Bridge Token <em>*</em></span><div class="secret-input"><input class="input ltr-field" id="acc-bridge-token" type="password" autocomplete="new-password" spellcheck="false" placeholder="••••••••••••••••"><button type="button" class="secret-toggle" data-secret-toggle="acc-bridge-token" aria-label="${fa ? 'نمایش توکن' : 'Show token'}">${icon('eye', 15)}</button></div></label>
+      <p class="secure-note wide">${icon('shield', 15)} <span>${fa ? 'توکن‌ها پیش از ذخیره رمزنگاری می‌شوند. ARST هیچ توکنی را در رابط کاربری بازخوانی نمی‌کند.' : 'Tokens are encrypted before storage. ARST never reads stored tokens back into the UI.'}</span></p>
     </form>`, async (values) => {
     const payload = {
       platform: values['acc-platform'],
@@ -519,21 +530,71 @@ function openAccountModal() {
       bridge_token: values['acc-bridge-token'],
       meta: {}
     };
-    try { await api('/accounts', { method: 'POST', body: payload }); toast(t('success')); loadAccounts(); }
+    try { await api('/accounts', { method: 'POST', body: payload }); toast(fa ? 'کانال با موفقیت اضافه شد' : 'Channel connected'); loadAccounts(); }
     catch (err) { toast(err.message, 'danger'); }
-  }, t('save'), { wide: true });
+  }, fa ? 'ذخیره و اتصال' : 'Save & connect', { wide: true });
+
+  if (initialPlatform && CONNECTABLE.some(item => item.p === initialPlatform)) {
+    const select = dialog.querySelector('#acc-platform');
+    if (select) select.value = initialPlatform;
+  }
+  dialog.querySelectorAll('[data-secret-toggle]').forEach(button => button.addEventListener('click', () => {
+    const input = dialog.querySelector(`#${button.dataset.secretToggle}`);
+    if (!input) return;
+    input.type = input.type === 'password' ? 'text' : 'password';
+    button.classList.toggle('active', input.type === 'text');
+  }));
+  syncAccountForm();
+  return dialog;
 }
 
 function syncAccountForm() {
-  const platform = document.getElementById('acc-platform')?.value || '';
+  const platform = document.getElementById('acc-platform')?.value || 'telegram';
   const iranian = ['bale', 'rubika', 'eitaa', 'soroush'].includes(platform);
   const mode = document.getElementById('acc-mode');
   if (mode) mode.value = iranian ? 'bridge' : 'official';
+
+  document.querySelectorAll('.official-field').forEach(el => el.classList.toggle('hidden', iranian));
+  document.querySelectorAll('.bridge-field').forEach(el => el.classList.toggle('hidden', !iranian));
+  const officialToken = document.getElementById('acc-token');
+  const bridgeUrl = document.getElementById('acc-bridge-url');
+  const bridgeToken = document.getElementById('acc-bridge-token');
+  if (officialToken) officialToken.required = !iranian;
+  if (bridgeUrl) bridgeUrl.required = iranian;
+  if (bridgeToken) bridgeToken.required = iranian;
+
+  const hints = {
+    instagram: ['ig-user-id (17841400000000000)', 'شناسه عددی حساب حرفه‌ای Instagram Graph API'],
+    whatsapp: ['phone_number_id', 'شناسه شماره تلفن در Meta Business'],
+    telegram: ['chat_id یا @channel', 'شناسه عددی گفتگو یا نام کاربری کانال'],
+    facebook: ['page_id', 'شناسه عددی صفحه Facebook'],
+    discord: ['channel_id', 'شناسه کانال با Developer Mode'],
+    slack: ['C0123456789', 'شناسه کانال Slack'],
+    bale: ['chat_id', 'شناسه مقصد در Bridge بله'],
+    rubika: ['chat_id', 'شناسه مقصد در Bridge روبیکا'],
+    eitaa: ['chat_id', 'شناسه مقصد در Bridge ایتا'],
+    soroush: ['chat_id', 'شناسه مقصد در Bridge سروش']
+  };
   const ext = document.getElementById('acc-ext');
-  if (ext) {
-    const hints = { instagram: 'ig-user-id (17841400000000000)', whatsapp: 'phone_number_id', telegram: 'chat_id یا @channel', facebook: 'page_id', discord: 'channel_id', slack: 'C0123456789', bale: 'chat_id', rubika: 'chat_id', eitaa: 'chat_id', soroush: 'chat_id' };
-    ext.placeholder = hints[platform] || 'external id';
-  }
+  const help = document.getElementById('external-id-help');
+  if (ext) ext.placeholder = hints[platform]?.[0] || 'external id';
+  if (help) help.textContent = NX.lang === 'fa' ? (hints[platform]?.[1] || 'شناسه مقصد') : `Destination identifier for ${PLATFORM_META[platform]?.label || platform}`;
+
+  const meta = PLATFORM_META[platform] || { label: platform, color: '#64748b' };
+  const summary = document.getElementById('connection-summary');
+  if (summary) summary.innerHTML = `<span class="connection-platform" style="--platform:${esc(meta.color)}"><i></i>${esc(meta.label)}</span><span>${iranian ? (NX.lang === 'fa' ? 'اتصال از طریق Bridge تحت کنترل شما' : 'Connection through your managed Bridge') : (NX.lang === 'fa' ? 'اتصال مستقیم با API رسمی پلتفرم' : 'Direct connection through the official API')}</span><b>${iranian ? 'Bridge' : (NX.lang === 'fa' ? 'رسمی' : 'Official')}</b>`;
+  const credentialHelp = document.getElementById('credential-section-help');
+  if (credentialHelp) credentialHelp.textContent = iranian ? (NX.lang === 'fa' ? 'آدرس و توکن سرویس Bridge خودتان را وارد کنید.' : 'Enter your own Bridge service URL and token.') : (NX.lang === 'fa' ? 'توکن API رسمی سرویس را وارد کنید.' : 'Enter the platform official API token.');
+}
+
+function maybeOpenRequestedConnector() {
+  const params = new URLSearchParams(window.location.search);
+  const platform = params.get('connect');
+  if (!platform || !CONNECTABLE.some(item => item.p === platform) || document.querySelector('.modal')) return;
+  params.delete('connect');
+  const query = params.toString();
+  history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash || '#accounts'}`);
+  setTimeout(() => openAccountModal(platform), 0);
 }
 
 async function openEditAccountModal(id) {
@@ -543,22 +604,28 @@ async function openEditAccountModal(id) {
     account = (data || []).find(a => String(a.id) === String(id)) || null;
   } catch (err) { toast(err.message, 'danger'); return; }
   if (!account) { toast(NX.lang === 'fa' ? 'کانال پیدا نشد' : 'Channel not found', 'warning'); return; }
+
+  const fa = NX.lang === 'fa';
   const isBridge = account.mode === 'bridge';
-  const blankHint = NX.lang === 'fa' ? 'خالی = بدون تغییر' : 'blank = keep current';
-  modal(NX.lang === 'fa' ? 'ویرایش کانال' : 'Edit channel', `
-    <form id="account-edit-form" class="form-grid">
-      <div class="form-section wide">${NX.lang === 'fa' ? 'پلتفرم (غیرقابل‌تغییر)' : 'Platform (locked)'}</div>
-      <label>Platform<input id="edit-platform" value="${esc(PLATFORM_META[account.platform]?.label || account.platform)}" disabled></label>
-      <label>Mode<input value="${esc(account.mode === 'official' ? 'Official API' : 'Bridge')}" disabled></label>
-      <div class="form-section wide">${NX.lang === 'fa' ? 'مشخصات کانال' : 'Channel details'}</div>
-      <label>${esc(t('title'))}<input id="edit-title" value="${esc(account.title || '')}" required></label>
-      <label>${esc(t('handle'))}<input id="edit-handle" value="${esc(account.handle || '')}" placeholder="@handle"></label>
-      <label class="wide">External ID<input id="edit-ext" value="${esc(account.external_id || '')}" placeholder="ig-user-id / chat_id / channel_id"></label>
-      <div class="form-section wide">${NX.lang === 'fa' ? 'اعتبارنامه‌ها (خالی بگذارید = بدون تغییر)' : 'Credentials (blank = keep current)'}</div>
-      <label class="wide">Access Token<input id="edit-token" type="password" autocomplete="new-password" placeholder="${account.has_access_token ? (NX.lang === 'fa' ? '✓ ذخیره شده — ' : '✓ saved — ') : ''}${esc(blankHint)}"></label>
-      <label>Bridge URL<input id="edit-bridge-url" value="${esc(account.bridge_url || '')}" placeholder="http://127.0.0.1:9099"></label>
-      <label>Bridge Token<input id="edit-bridge-token" type="password" autocomplete="new-password" placeholder="${account.has_bridge_token ? (NX.lang === 'fa' ? '✓ ذخیره شده — ' : '✓ saved — ') : ''}${esc(blankHint)}"></label>
-      <p class="form-note wide">${icon('shield', 13)} ${NX.lang === 'fa' ? 'توکن فعلی هرگز نمایش داده نمی‌شود؛ فقط در صورت وارد کردن مقدار جدید جایگزین می‌شود.' : 'The stored token is never shown; it is replaced only if you enter a new value.'}</p>
+  const blankHint = fa ? 'خالی بگذارید تا مقدار فعلی حفظ شود' : 'Leave blank to keep the current value';
+  const meta = PLATFORM_META[account.platform] || { label: account.platform, color: '#64748b' };
+  const dialog = modal(fa ? 'ویرایش اتصال کانال' : 'Edit channel connection', `
+    <div class="connector-intro">
+      <div class="connector-intro-icon" style="color:${esc(meta.color)}">${icon(['bale','rubika','eitaa','soroush'].includes(account.platform) ? 'message' : account.platform, 20)}</div>
+      <div><strong>${esc(account.title || meta.label)}</strong><p>${esc(meta.label)} · ${isBridge ? 'Bridge' : (fa ? 'API رسمی' : 'Official API')} · ${fa ? 'پلتفرم و روش اتصال برای محافظت از داده قابل تغییر نیست.' : 'Platform and mode are locked to protect connection data.'}</p></div>
+    </div>
+    <form id="account-edit-form" class="form-grid connector-form">
+      <div class="form-section wide"><span class="form-section-number">۱</span><span><b>${fa ? 'مشخصات اتصال' : 'Connection identity'}</b><small>${fa ? 'نام نمایشی و شناسه مقصد را به‌روزرسانی کنید.' : 'Update the display name and destination identifier.'}</small></span></div>
+      <label><span>${fa ? 'پلتفرم' : 'Platform'}</span><input class="input" id="edit-platform" value="${esc(meta.label)}" disabled></label>
+      <label><span>${fa ? 'روش اتصال' : 'Mode'}</span><input class="input" value="${esc(isBridge ? 'Bridge' : (fa ? 'API رسمی' : 'Official API'))}" disabled></label>
+      <label><span>${esc(t('title'))} <em>*</em></span><input class="input" id="edit-title" value="${esc(account.title || '')}" maxlength="160" required></label>
+      <label><span>${esc(t('handle'))}</span><input class="input ltr-field" id="edit-handle" value="${esc(account.handle || '')}" maxlength="160" placeholder="@handle"></label>
+      <label class="wide"><span>${fa ? 'شناسه کانال' : 'External ID'}</span><input class="input ltr-field" id="edit-ext" value="${esc(account.external_id || '')}" maxlength="255" placeholder="ig-user-id / chat_id / channel_id"></label>
+
+      <div class="form-section wide"><span class="form-section-number">۲</span><span><b>${fa ? 'اعتبارنامه‌ها' : 'Credentials'}</b><small>${blankHint}</small></span></div>
+      ${!isBridge ? `<label class="wide"><span>${fa ? 'توکن دسترسی' : 'Access token'} ${account.has_access_token ? '<i class="saved-badge">✓ ' + (fa ? 'ذخیره شده' : 'Saved') + '</i>' : ''}</span><div class="secret-input"><input class="input ltr-field" id="edit-token" type="password" autocomplete="new-password" placeholder="${esc(blankHint)}"><button type="button" class="secret-toggle" data-secret-toggle="edit-token" aria-label="${fa ? 'نمایش توکن' : 'Show token'}">${icon('eye', 15)}</button></div></label>` : '<input id="edit-token" type="hidden" value="">'}
+      ${isBridge ? `<label><span>Bridge URL <em>*</em></span><input class="input ltr-field" id="edit-bridge-url" type="url" value="${esc(account.bridge_url || '')}" placeholder="http://127.0.0.1:9099" required></label><label><span>Bridge Token ${account.has_bridge_token ? '<i class="saved-badge">✓ ' + (fa ? 'ذخیره شده' : 'Saved') + '</i>' : ''}</span><div class="secret-input"><input class="input ltr-field" id="edit-bridge-token" type="password" autocomplete="new-password" placeholder="${esc(blankHint)}"><button type="button" class="secret-toggle" data-secret-toggle="edit-bridge-token" aria-label="${fa ? 'نمایش توکن' : 'Show token'}">${icon('eye', 15)}</button></div></label>` : '<input id="edit-bridge-url" type="hidden" value=""><input id="edit-bridge-token" type="hidden" value="">'}
+      <p class="secure-note wide">${icon('shield', 15)} <span>${fa ? 'توکن فعلی هرگز نمایش داده نمی‌شود و فقط با وارد کردن یک مقدار جدید جایگزین خواهد شد.' : 'The current token is never displayed and is replaced only when you enter a new value.'}</span></p>
     </form>`, async (values) => {
     const payload = {
       title: values['edit-title'],
@@ -570,10 +637,17 @@ async function openEditAccountModal(id) {
     if ((values['edit-bridge-token'] || '').trim()) payload.bridge_token = values['edit-bridge-token'].trim();
     try {
       await api(`/accounts/${id}`, { method: 'PUT', body: payload });
-      toast(NX.lang === 'fa' ? 'کانال ذخیره شد' : 'Channel saved');
+      toast(fa ? 'تغییرات کانال ذخیره شد' : 'Channel changes saved');
       loadAccounts();
     } catch (err) { toast(err.message, 'danger'); }
   }, t('save'), { wide: true });
+
+  dialog.querySelectorAll('[data-secret-toggle]').forEach(button => button.addEventListener('click', () => {
+    const input = dialog.querySelector(`#${button.dataset.secretToggle}`);
+    if (!input) return;
+    input.type = input.type === 'password' ? 'text' : 'password';
+    button.classList.toggle('active', input.type === 'text');
+  }));
 }
 
 const CONNECTOR_GUIDES = {
@@ -1096,7 +1170,7 @@ function openInviteLinkModal() {
     const role = values['invite-role'] || 'member';
     try {
       const res = await api('/users/invites', { method: 'POST', body: { email, role } });
-      const link = `${window.location.origin}/?invite=${res.invite_token}`;
+      const link = `${window.location.origin}/classic?invite=${res.invite_token}`;
       copyText(link);
       loadTeam();
     } catch (err) { toast(err.message, 'danger'); }
@@ -1204,6 +1278,10 @@ function viewSettings() {
           </dl>
           <div class="about-foot">${icon('rocket', 14)} ${NX.lang === 'fa' ? 'طراحی و توسعه:' : 'Designed & built by'} <strong>${NX.lang === 'fa' ? 'امیررضا صالحی' : 'Amirreza Salehi'}</strong> — ARST<br><a class="card-link" href="https://insta.amirrezasalehi.ir" target="_blank" rel="noopener">${icon('external', 12)} insta.amirrezasalehi.ir</a></div>
         </div>
+        ${['owner', 'admin'].includes(NX.user?.role) ? `<div class="card website-messages-card">
+          <div class="card-header"><div class="card-title">${icon('message', 16)}<h3>${NX.lang === 'fa' ? 'درخواست‌های سایت' : 'Website requests'}</h3></div><a class="card-link" href="/contact" target="_blank">${NX.lang === 'fa' ? 'صفحه تماس' : 'Contact page'} ${icon('external', 12)}</a></div>
+          <div class="website-messages" id="website-messages"><div class="muted center">${esc(t('loading'))}</div></div>
+        </div>` : ''}
         <div class="card">
           <div class="card-header"><div class="card-title">${icon('shield', 16)}<h3>${esc(t('danger_zone'))}</h3></div></div>
           <p class="settings-note">${icon('shield', 15)} ${esc(t('security_note'))}</p>
@@ -1231,6 +1309,22 @@ async function loadSettings() {
   const me = NX.user;
   const roleEl = document.getElementById('about-role');
   if (roleEl && me) roleEl.textContent = me.role || '—';
+
+  const messagesEl = document.getElementById('website-messages');
+  if (messagesEl) {
+    try {
+      const messages = await api('/public/contact/messages?limit=6');
+      const topics = { demo: 'دمو', sales: 'راه‌اندازی', support: 'پشتیبانی', partnership: 'همکاری', other: 'سایر' };
+      messagesEl.innerHTML = messages.map(item => `<article class="website-message">
+        <div class="website-message-head"><span class="status-pill ${item.status === 'new' ? 'info' : 'ok'}">${item.status === 'new' ? (NX.lang === 'fa' ? 'جدید' : 'New') : esc(item.status)}</span><time>${esc(relTime(item.created_at))}</time></div>
+        <strong>${esc(item.name)}</strong><a href="mailto:${encodeURIComponent(item.email)}">${esc(item.email)}</a>
+        <p>${esc(item.message.length > 150 ? item.message.slice(0, 150) + '…' : item.message)}</p>
+        <small>${esc(NX.lang === 'fa' ? (topics[item.topic] || item.topic) : item.topic)}${item.company ? ` · ${esc(item.company)}` : ''}</small>
+      </article>`).join('') || `<div class="empty-state small">${icon('message', 28)}<p>${NX.lang === 'fa' ? 'هنوز درخواستی از سایت ثبت نشده است.' : 'No website requests yet.'}</p></div>`;
+    } catch (err) {
+      messagesEl.innerHTML = `<div class="muted center">${esc(err.message)}</div>`;
+    }
+  }
 }
 
 async function saveSettingsForm(e) {

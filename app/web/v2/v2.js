@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const V2_VERSION = '2.1.0';
+const V2_VERSION = '2.2.0';
 
 const V2 = {
   lang: localStorage.getItem('arst2.lang') || 'fa',
@@ -496,7 +496,7 @@ function renderShell() {
     <div class="ambient"></div>
     <div class="app">
       <aside class="rail" aria-label="Primary">
-        <div class="rail-logo" title="ARST">${ic('logo', 22)}</div>
+        <a class="rail-logo" href="/" title="${V2.lang === 'fa' ? 'سایت ARST' : 'ARST website'}" aria-label="${V2.lang === 'fa' ? 'بازگشت به سایت ARST' : 'Back to ARST website'}">${ic('logo', 22)}</a>
         ${NAV.map(n => {
           const badge = n.badge ? n.badge() : 0;
           return `<button class="rail-btn ${n.id === cur.id ? 'active' : ''}" data-nav="${n.hash}" aria-label="${esc(t(n.icon in T.fa ? n.icon : n.id))}">
@@ -1228,11 +1228,12 @@ VIEWS.channels = {
   },
   wire() {
     const openConnect = () => sheet(t('connect_new'), `
+      <p class="muted" style="font-size:11.6px;line-height:1.8;margin-bottom:13px">${V2.lang === 'fa' ? 'پلتفرم را انتخاب کنید؛ مرحلهٔ امن واردکردن شناسه و توکن در پنل اتصال باز می‌شود.' : 'Choose a platform; the secure credential setup opens in the connection panel.'}</p>
       <div class="grid g-2" style="gap:9px">
-        ${Object.entries(PLAT).map(([k, m]) => `<button class="qa" data-conn="${k}" style="flex-direction:row;align-items:center;gap:10px"><span class="qa-ico" style="background:color-mix(in srgb,${m.c} 18%,transparent);color:${m.c}">${ic(m.icon, 16)}</span><b>${esc(m.label)}</b></button>`).join('')}
+        ${Object.entries(PLAT).map(([k, m]) => `<button class="qa" data-conn="${k}" style="flex-direction:row;align-items:center;gap:10px;text-align:start"><span class="qa-ico" style="background:color-mix(in srgb,${m.c} 18%,transparent);color:${m.c}">${ic(m.icon, 16)}</span><span style="display:flex;flex-direction:column"><b>${esc(m.label)}</b><small class="faint" style="font-size:9.5px">${['bale','rubika','eitaa','soroush'].includes(k) ? 'Bridge' : (V2.lang === 'fa' ? 'API رسمی' : 'Official API')}</small></span>${ic('chevronL', 13)}</button>`).join('')}
       </div>`, `<button class="btn ghost" data-close>${esc(t('dismiss'))}</button>`);
     let sheetEl = null;
-    const openDialog = () => { sheetEl = openConnect(); $$('[data-conn]', sheetEl).forEach(b => b.onclick = () => { sheetEl.remove(); toast(`${t('connect_new')}: ${PLAT[b.dataset.conn].label}`); }); };
+    const openDialog = () => { sheetEl = openConnect(); $$('[data-conn]', sheetEl).forEach(b => b.onclick = () => { window.location.href = `/classic?connect=${encodeURIComponent(b.dataset.conn)}#accounts`; }); };
     $$('#connect-btn, #connect-tile').forEach(b => b.onclick = openDialog);
     $$('[data-test]').forEach(b => b.onclick = () => toast(`${esc(t('test'))} ✓ ${platMeta(demo.accounts.find(a => a.id === Number(b.dataset.test))?.platform).label}`));
     $$('[data-del]').forEach(b => b.onclick = () => { demo.accounts = demo.accounts.filter(a => a.id !== Number(b.dataset.del)); toast(t('trash')); renderRoute(); });
