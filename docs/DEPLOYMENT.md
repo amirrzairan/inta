@@ -1,6 +1,6 @@
 # ARST — مرجع استقرار و API (کاری از امیررضا صالحی)
 
-> آخرین بروزرسانی: v1.7.1 · سرویس systemd و مسیر /opt/nexa و دیتابیس nexa.db عمداً همان‌ها می‌مانند (پایداری استقرار) — برند نمایشی ARST است. · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
+> آخرین بروزرسانی: v1.7.0 · سرویس systemd و مسیر /opt/nexa و دیتابیس nexa.db عمداً همان‌ها می‌مانند (پایداری استقرار) — برند نمایشی ARST است. · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
 
 ## ۰) پیش‌نیازها
 
@@ -46,11 +46,11 @@ sudo /opt/nexa/update.sh
 نصب یک‌باره (روی سرور، داخل همان clone):
 
 ```bash
-cd /opt/nexa && git pull
+cd /opt/nexa && git fetch && git reset --hard origin/main
 sudo bash deploy/auto-update/install.sh
 ```
 
-و بعد نیازی به هیچ دستور دیگری نیست — هر merge/push روی `main` (از Arena یا گیت‌هاب) حداکثر ظرف ~۵ دقیقه روی سرور می‌نشیند.
+و بعد نیازی به هیچ دستور دیگری نیست — هر merge/push روی `main` (از Arena یا گیت‌هاب، از جمله انتشار v2.x) حداکثر ظرف ~۵ دقیقه روی سرور می‌نشیند.
 
 | دستور | کار |
 |---|---|
@@ -144,7 +144,7 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
 
-## ۴) مرجع API (v1.7.1)
+## ۴) مرجع API (v1.7.0)
 
 احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
 

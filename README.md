@@ -5,13 +5,25 @@
 > مدیریت حرفه‌ای شبکه‌های اجتماعی — اینستاگرام، واتساپ و تلگرام — در یک پنل Self-hosted.
 > FastAPI + SQLAlchemy + SPA بدون build · تم دارک/لایت · RTL فارسی/انگلیسی · اتوماسیون هوشمند AI
 
-![version](https://img.shields.io/badge/version-1.7.1-indigo)
+![version](https://img.shields.io/badge/version-2.0.0-indigo)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 
 | نمای تاریک | نمای روشن |
 |---|---|
 | ![Dashboard dark](docs/screenshots/dashboard-dark.png) | ![Dashboard light](docs/screenshots/dashboard-light.png) |
+
+## جدید در v2.0.0 — رابط کاربری ۲ «Aurora Cockpit» در `/v2/`
+
+- **یک رابط دوم کامل** — بدون build، بدون وابستگی، روی همان دیتابیس و همان APIها: ناوبری ریل + پنل زمینه‌مند، تم dark-first شیشه‌ای با ۶ رنگ برند، تاریخ شمسی بومی، fa/en کامل با RTL/LTR.
+- **صفحه‌ها**: کابین داده‌محور · اینباکس سه‌ستونی با پاسخ سریع/AI · استودیو با پیش‌نمایش زنده و امتیاز کیفیت · تقویم شمسی · اتوماسیون بصری (flow canvas) · تحلیل با قیف تبدیل · کانال‌ها · تیم · تنظیمات.
+- **Command palette** (`⌘K`) با صفحات + اقدام‌ها + جستجوی گفتگو؛ میان‌برهای `g→i/s/a/c/f`.
+- **`GET /api/v2/state`** — یک snapshot تجمیعی برای کابین؛ بدون ورود، حالت نمایشی با دادهٔ نمونه.
+- بررسی کامل محصول + فهرست امکانات پیشنهادی + نقشه‌راه ۶ماهه: **[docs/UI2.md](docs/UI2.md)**
+
+> رابط کلاسیک دست‌نخورده در `/` می‌ماند؛ دکمهٔ «UI 2.0» در نوار بالا یا مستقیم `/v2/`.
+
+> 🛠 **استقرار خودکار روی سرور**: با یک systemd timer هر ۵ دقیقه `main` چک می‌شود و بعد از هر انتشار (از Arena یا گیت‌هاب) خودکار روی سرور می‌نشیند — بخش «به‌روزرسانی کاملاً خودکار» در [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 > 🌐 **آدرس نمونه ( production واقعی):** [https://insta.amirrezasalehi.ir/](https://insta.amirrezasalehi.ir/)
 
@@ -21,8 +33,6 @@
 - **مشترکین خودکار**: هرکس پیام بدهد تگ `subscriber` می‌گیرد؛ `/start` عضویت + خوش‌آمدگویی (با دکمه)، `/stop` لغو عضویت؛ چیپ فیلتر «مشترکین» در اینباکس.
 - **پاسخ‌های سریع قابل‌کلیک** بالای کادر نوشتن اینباکس (همهٔ پلتفرم‌ها) + نمایش دکمه‌ها داخل حباب پیام + مستقل از تلگرام.
 - تلگرام: کلیک دکمه (`callback_query`) هم به automation می‌خورد؛ اسلاک: Interactivity روی همان endpoint؛ دیسکورد: کلیک دکمه از طریق companion relay.
-
-**زیرساخت:** استقرار کاملاً خودکار روی سرور با یک systemd timer (هر ۵ دقیقه `main` را چک می‌کند و در صورت انتشار جدید، آپدیت می‌کند) — [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — بخش «به‌روزرسانی کاملاً خودکار»
 
 <details><summary>اگر از v1.6.0 به بالا می‌آی…</summary>
 
