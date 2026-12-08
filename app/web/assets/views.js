@@ -4,7 +4,14 @@
 const PLATFORM_META = {
   instagram: { color: '#e1306c', label: 'Instagram' },
   telegram: { color: '#229ed9', label: 'Telegram' },
-  whatsapp: { color: '#25d366', label: 'WhatsApp' }
+  whatsapp: { color: '#25d366', label: 'WhatsApp' },
+  facebook: { color: '#1877f2', label: 'Facebook' },
+  discord: { color: '#5865f2', label: 'Discord' },
+  slack: { color: '#4a154b', label: 'Slack' },
+  bale: { color: '#22c55e', label: 'Bale' },
+  rubika: { color: '#8b5cf6', label: 'Rubika' },
+  eitaa: { color: '#f97316', label: 'Eitaa' },
+  soroush: { color: '#0ea5e9', label: 'Soroush' }
 };
 const STATUS_PILL = { connected: 'ok', ok: 'ok', active: 'ok', disconnected: 'bad', failed: 'bad', error: 'bad', pending: 'warn', scheduled: 'warn', draft: 'neutral', published: 'ok', open: 'warn', closed: 'neutral' };
 
