@@ -78,18 +78,21 @@ async function loadDashboard() {
   const kpiEl = document.getElementById('kpi-grid');
   if (kpiEl && overview) {
     const cards = [
-      { icon: 'team', tone: 'indigo', label: t('kpi_followers'), value: compact(overview.followers), sub: `${nf(overview.accounts)} ${t('accounts')}`, delta: followersDelta, deltaRaw: followersDelta },
-      { icon: 'trending_up', tone: 'green', label: t('kpi_reach'), value: compact(overview.reach_30d), sub: '30d', delta: pctDelta(last7, prev7) },
-      { icon: 'spark', tone: 'amber', label: t('kpi_engagement'), value: compact(engLast7), sub: NX.lang === 'fa' ? '۷ روز اخیر' : 'last 7d', delta: pctDelta(engLast7, engPrev7) },
-      { icon: 'message', tone: 'rose', label: t('kpi_messages'), value: nf(overview.unread_messages), sub: `${nf(overview.open_conversations)} ${t('open')}` }
+      { icon: 'team', tone: 'indigo', label: t('kpi_followers'), raw: overview.followers, fmt: 'compact', sub: `${nf(overview.accounts)} ${t('accounts')}`, delta: followersDelta, deltaRaw: followersDelta },
+      { icon: 'trending_up', tone: 'green', label: t('kpi_reach'), raw: overview.reach_30d, fmt: 'compact', sub: '30d', delta: pctDelta(last7, prev7) },
+      { icon: 'spark', tone: 'amber', label: t('kpi_engagement'), raw: engLast7, fmt: 'compact', sub: NX.lang === 'fa' ? '۷ روز اخیر' : 'last 7d', delta: pctDelta(engLast7, engPrev7) },
+      { icon: 'message', tone: 'rose', label: t('kpi_messages'), raw: overview.unread_messages, fmt: 'nf', sub: `${nf(overview.open_conversations)} ${t('open')}` }
     ];
     kpiEl.innerHTML = cards.map(k => `
       <div class="kpi-card tone-${k.tone}">
         <div class="kpi-top"><span class="kpi-icon">${icon(k.icon, 18)}</span>${k.delta !== undefined ? deltaHtml(typeof k.delta === 'number' ? k.delta : null) : ''}</div>
-        <div class="kpi-value">${esc(k.value)}</div>
+        <div class="kpi-value" data-count="${k.raw || 0}" data-fmt="${k.fmt}">0</div>
         <div class="kpi-label">${esc(k.label)}</div>
         <div class="kpi-sub">${esc(k.sub)}</div>
       </div>`).join('');
+    kpiEl.querySelectorAll('.kpi-value[data-count]').forEach(el => {
+      animateNumber(el, Number(el.dataset.count), el.dataset.fmt === 'nf' ? nf : compact, 900);
+    });
   } else if (kpiEl) {
     kpiEl.innerHTML = `<div class="card danger-card">${esc(t('error'))}</div>`;
   }
@@ -383,16 +386,16 @@ function openAccountModal() {
       <label class="wide">Access Token<input id="acc-token" type="password" autocomplete="off"></label>
       <label>Bridge URL<input id="acc-bridge-url" placeholder="http://127.0.0.1:9099"></label>
       <label>Bridge Token<input id="acc-bridge-token" type="password" autocomplete="off"></label>
-    </form>`, async () => {
+    </form>`, async (values) => {
     const payload = {
-      platform: document.getElementById('acc-platform').value,
-      mode: document.getElementById('acc-mode').value,
-      title: document.getElementById('acc-title').value,
-      handle: document.getElementById('acc-handle').value,
-      external_id: document.getElementById('acc-ext').value,
-      access_token: document.getElementById('acc-token').value,
-      bridge_url: document.getElementById('acc-bridge-url').value,
-      bridge_token: document.getElementById('acc-bridge-token').value,
+      platform: values['acc-platform'],
+      mode: values['acc-mode'],
+      title: values['acc-title'],
+      handle: values['acc-handle'],
+      external_id: values['acc-ext'],
+      access_token: values['acc-token'],
+      bridge_url: values['acc-bridge-url'],
+      bridge_token: values['acc-bridge-token'],
       meta: {}
     };
     try { await api('/accounts', { method: 'POST', body: payload }); toast(t('success')); loadAccounts(); }
@@ -689,9 +692,9 @@ function openRuleModal() {
       <label class="check wide"><input type="checkbox" id="rule-ai"> ${esc(t('ai_enabled'))}</label>
       <label class="wide">${esc(t('keywords'))}<input id="rule-keywords" placeholder="قیمت, price, cost"></label>
       <label class="wide">${esc(t('reply_text'))}<textarea id="rule-reply" rows="3" required></textarea></label>
-    </form>`, async () => {
-    const keywords = document.getElementById('rule-keywords').value.split(/[,،]/).map(s => s.trim()).filter(Boolean);
-    const payload = { name: document.getElementById('rule-name').value.trim(), trigger_type: document.getElementById('rule-trigger').value, keywords, reply: document.getElementById('rule-reply').value.trim(), ai_enabled: document.getElementById('rule-ai').checked };
+    </form>`, async (values) => {
+    const keywords = String(values['rule-keywords'] || '').split(/[,،]/).map(x => x.trim()).filter(Boolean);
+    const payload = { name: String(values['rule-name'] || '').trim(), trigger_type: values['rule-trigger'], keywords, reply: String(values['rule-reply'] || '').trim(), ai_enabled: !!values['rule-ai'] };
     try { await api('/automations', { method: 'POST', body: payload }); toast(t('success')); loadAutomations(); }
     catch (err) { toast(err.message, 'danger'); }
   }, t('save'), { wide: true });
@@ -803,7 +806,7 @@ function viewTeam() {
   return `
     <div class="card">
       <div class="card-header"><div class="card-title">${icon('team', 16)}<h3>${esc(t('team'))}</h3></div>
-        <button class="btn btn-primary" onclick="openInviteLinkModal()">${icon('plus', 16)} ${esc(t('create_invite'))}</button></div>
+        <div class="btn-row" style="margin-top:0"><button class="btn btn-primary" onclick="openCreateUserModal()">${icon('plus', 16)} ${esc(t('add_user'))}</button><button class="btn btn-secondary" onclick="openInviteLinkModal()">${icon('link', 16)} ${esc(t('create_invite'))}</button></div></div>
       <div class="table-wrap"><table class="table" id="team-table"><thead><tr><th>${esc(t('member_email'))}</th><th>${esc(t('member_role'))}</th><th>${esc(t('member_status'))}</th><th>${esc(t('actions'))}</th></tr></thead><tbody>${skeletonRows(4, 4)}</tbody></table></div>
     </div>`;
 }
@@ -825,14 +828,32 @@ async function loadTeam() {
   }
 }
 
+function openCreateUserModal() {
+  modal(t('create_account'), `
+    <form id="create-user-form" class="form-grid">
+      <label>${esc(t('full_name'))}<input id="new-user-name" placeholder="${NX.lang === 'fa' ? 'نام و نام خانوادگی' : 'Full name'}" autocomplete="name"></label>
+      <label>${esc(t('role'))}<select id="new-user-role"><option value="member">member</option><option value="admin">admin</option></select></label>
+      <label class="wide">${esc(t('email'))}<input id="new-user-email" type="email" required placeholder="name@example.com" autocomplete="off"></label>
+      <label class="wide">${esc(t('password'))}<input id="new-user-password" type="password" required minlength="8" autocomplete="new-password" placeholder="••••••••"></label>
+    </form>`, async (values) => {
+    const email = String(values['new-user-email'] || '').trim().toLowerCase();
+    const name = String(values['new-user-name'] || '').trim();
+    try {
+      await api('/users', { method: 'POST', body: { email, name, role: values['new-user-role'] || 'member', password: values['new-user-password'] } });
+      toast(t('success'));
+      loadTeam();
+    } catch (err) { toast(err.message, 'danger'); }
+  }, t('create_account'), { wide: true });
+}
+
 function openInviteLinkModal() {
   modal(t('create_invite'), `
     <form id="invite-form" class="form-grid">
       <label class="wide">${esc(t('email'))}<input id="invite-email" type="email" required placeholder="name@example.com"></label>
       <label>${esc(t('role'))}<select id="invite-role"><option value="member">member</option><option value="admin">admin</option></select></label>
-    </form>`, async () => {
-    const email = document.getElementById('invite-email').value.trim();
-    const role = document.getElementById('invite-role').value;
+    </form>`, async (values) => {
+    const email = String(values['invite-email'] || '').trim();
+    const role = values['invite-role'] || 'member';
     try {
       const res = await api('/users/invites', { method: 'POST', body: { email, role } });
       const link = `${window.location.origin}/?invite=${res.invite_token}`;
@@ -969,6 +990,39 @@ function setThemePref(theme) { NX.theme = theme; saveState(); applyTheme(); rend
 function setLangPref(lang) { NX.lang = lang; saveState(); applyLangDir(); boot(); }
 
 /* ================================================================== */
+/* Register (public self-signup → member)                              */
+/* ================================================================== */
+function viewRegister() {
+  return `
+    <div class="login-shell">
+      <div class="login-brand-panel auth-visual">
+        <div class="auth-overlay"></div>
+        <div class="lb-top">${LOGO}<span class="lb-name">Nexa <em>Social Suite</em></span></div>
+        <div class="lb-bottom">
+          <div class="lb-badge">${icon('spark', 14)} Nexa v${APP_VERSION} · insta.amirrezasalehi.ir</div>
+          <h1 class="lb-headline">${NX.lang === 'fa' ? 'همهٔ عملیات شبکه‌های اجتماعی، در یک مرکز فرماندهی' : 'All your social operations in one command center'}</h1>
+          <div class="auth-chips"><span class="auth-chip" style="animation-delay:.1s">${icon('trending_up', 13)} Reach +38%</span><span class="auth-chip" style="animation-delay:.25s">${icon('message', 13)} ${NX.lang === 'fa' ? 'پاسخ‌گویی سریع' : 'Fast replies'}</span><span class="auth-chip" style="animation-delay:.4s">${icon('zap', 13)} ${NX.lang === 'fa' ? 'اتوماسیون هوشمند' : 'Smart automation'}</span></div>
+        </div>
+      </div>
+      <div class="login-form-panel">
+        <div class="login-card auth-card">
+          <h2 class="login-heading">${esc(t('register_title'))}</h2>
+          <p class="login-sub">${esc(t('register_sub'))}</p>
+          <form id="register-form" class="login-form" autocomplete="on">
+            <label class="field"><span>${esc(t('full_name'))}</span><input id="register-name" class="input input-lg" type="text" autocomplete="name" placeholder="${NX.lang === 'fa' ? 'نام شما' : 'Your name'}"></label>
+            <label class="field"><span>${esc(t('email'))}</span><input id="register-email" class="input input-lg" type="email" required autocomplete="username" spellcheck="false" placeholder="name@example.com"></label>
+            <label class="field"><span>${esc(t('password'))}</span><input id="register-password" class="input input-lg" type="password" required minlength="8" autocomplete="new-password" placeholder="••••••••"></label>
+            <button class="btn btn-primary btn-block btn-lg btn-shimmer" type="submit" id="register-submit"><span class="btn-label">${esc(t('register_btn'))}</span>${icon('chevron_left', 16)}</button>
+            <p class="login-error" id="register-error" role="alert"></p>
+            <p class="login-note">${icon('shield', 12)} ${esc(t('register_note'))}</p>
+          </form>
+          <p class="auth-switch"><button class="link-btn" id="to-login">${esc(t('have_account'))}</button></p>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ================================================================== */
 /* Invite (public)                                                     */
 /* ================================================================== */
 function viewInvite() {
@@ -1000,7 +1054,7 @@ const ROUTES = [
   { hash: '#hub', view: viewHub, load: loadHub, group: 'overview', icon: 'hub' },
   { hash: '#inbox', view: viewInbox, load: loadConversations, group: 'operations', icon: 'inbox' },
   { hash: '#accounts', view: viewAccounts, load: loadAccounts, group: 'operations', icon: 'accounts' },
-  { hash: '#team', view: viewTeam, load: loadTeam, group: 'operations', icon: 'team' },
+  { hash: '#team', view: viewTeam, load: loadTeam, group: 'operations', icon: 'team', adminOnly: true },
   { hash: '#studio', view: viewStudio, load: loadScheduleSidebar, group: 'content', icon: 'studio', after: () => bindStudioPreview() },
   { hash: '#schedule', view: viewSchedule, load: loadSchedule, group: 'content', icon: 'schedule' },
   { hash: '#automations', view: viewAutomations, load: loadAutomations, group: 'growth', icon: 'automations' },

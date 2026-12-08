@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.3.0] — 2026-12-08
+
+### Added — public self-signup (member role)
+- `POST /api/auth/register` (`app/api_auth.py`): open registration, always creates a **member** (least privilege). Validates email + min-8 password, 10-per-hour per-IP in-memory rate limit, duplicate-email → 400, logs `auth.register` to the activity feed. Guarded by **`NEXA_OPEN_SIGNUP=0`** in `.env` to switch it off (default: on, since the product decision was made).
+- Public **`#register`** page (same split-screen shell as login) + login↔register links; auto-signs in after signup.
+
+### Fixed — modal forms were silently broken
+- `modal()` removed its element BEFORE calling the confirm handler, so every `getElementById` inside those handlers returned null and **channel creation, automation-rule creation, and invite creation all silently no-op’d** (unhandled rejection). `modal()` now collects values (incl. checkboxes) and passes them to the handler; all call sites updated. This bug turned the earlier "panels don’t work" reports into a mystery — it was one line in `core.js`.
+
+### Added — Team management
+- Direct **Add user** modal on the Team page (`POST /api/users`): name, email, role (member/admin), password. Invite-link flow unchanged. Team nav item + route are now staff-only (owner/admin) — members are redirected to dashboard with a notice; command palette obeys the same rule.
+
+### Changed — "professional + animated" redesign (v1.3.0)
+- **Auth screens**: generated hero artwork (`app/web/assets/img/login-hero.jpg`) with Ken-Burns zoom, gradient overlay, gradient-text headline, floating glass KPI chips (float animation), staggered field entrance + card slide-up.
+- **Atmosphere**: ambient indigo/cyan radial glows behind the app (light & dark), gradient hairline under the topbar, navy gradient sidebar with hover slide-in nav items.
+- **Cards**: hover lift; **Buttons**: gradient primary + shimmer sweep on hover + press-scale; **KPIs**: ease-out count-up (`animateNumber`, respects `prefers-reduced-motion`); **Modals**: backdrop fade + pop-in; **live dots & bell**: pulse rings; focus-visible outlines for a11y.
+- `APP_VERSION` = 1.3.0; assets `?v=1.3.0`; hero shipped as a local asset (no external CDN).
+
+### Security note
+No default/hardcoded credentials exist anywhere in the repo (nor should they ever). Set yours on the server: `sudo /opt/nexa/scripts/reset-admin.sh <email> '<password>'`. `.env.example`’s weak example owner creds were replaced with comments.
+
 ## [1.2.3] — 2026-12-08
 
 ### Fixed

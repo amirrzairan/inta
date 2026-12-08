@@ -1,4 +1,4 @@
-# ساختار کامل برنامه — Nexa Social Suite v1.2.3
+# ساختار کامل برنامه — Nexa Social Suite v1.3.0
 
 سند مرجع معماری: نمای کلی، درخت فایل‌ها، نقش هر ماژول، مدل داده، API، جریان‌های داده، فرانت‌اند، امنیت، استقرار و آمار کد. برای پرامپت بازتولید به [PROMPT.md](PROMPT.md) و برای استقرار به [DEPLOYMENT.md](DEPLOYMENT.md) مراجعه کنید.
 
@@ -7,7 +7,7 @@
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │  مرورگر — SPA تک‌صفحه‌ای (بدون build)                                        │
-│  index.html → core.js (i18n/آیکون/API/نمودار) → views.js (12 صفحه) → app.js (پوسته/روت) │
+│  index.html → core.js (i18n/آیکون/API/نمودار/modal) → views.js (12 صفحه + ثبت‌نام عمومی) → app.js (پوسته/روت) │
 │  فونت/آیکون/نمودار همه داخلی (SVG دست‌ساز، بدون CDN)                           │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │ HTTPS · JWT (Bearer)
@@ -59,7 +59,7 @@ nexa/
 │           ├── core.js        NX (state)، I18N (~۱۲۰ کلید × ۲ زبان)، icon() (۴۰+ SVG آیکون)، esc()،
 │           │                  api() با مدیریت 401، toast/modal/confirmModal/copyText، فرمت عدد/تاریخ،
 │           │                  نمودارها: sparkline/areaChart/barChart/hbar/donut
-│           ├── views.js       12 صفحه + ROUTES با hookهای load/after + مودال‌ها + صفحه دعوت
+│           ├── views.js       12 صفحه + ROUTES (+ صفحه ثبت‌نام عمومی `#register` و صفحه دعوت)
 │           ├── app.js         renderShell (سایدبار navy + topbar + statusbar)، route/navigate،
 │           │                  renderLogin (split-screen)، openCommandPalette (Ctrl/Cmd+K)،
 │           │                  پنل اعلان‌ها، unread badge سایدبار، میان‌برها، boot()
