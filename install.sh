@@ -43,14 +43,14 @@ echo "==> Generating .env (random secrets)"
 if [[ ! -f "$APP_DIR/.env" ]]; then
   ADMIN_PASSWORD="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)!"
   JWT_SECRET="$(openssl rand -hex 48)"
-  FERNET_KEY="$(openssl rand -base64 32 | tr '+/' '-_')=="
+  FERNET_KEY="$($APP_DIR/.venv/bin/python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")"
   cat > "$APP_DIR/.env" <<EOF
 HOST=127.0.0.1
 PORT=8080
 DATABASE_URL=sqlite:///$APP_DIR/data/nexa.db
 BASE_URL=https://$DOMAIN
 JWT_SECRET=$JWT_SECRET
-FERNET_KEY=$($APP_DIR/.venv/bin/python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+FERNET_KEY=$FERNET_KEY
 ADMIN_EMAIL=admin@$DOMAIN
 ADMIN_PASSWORD=$ADMIN_PASSWORD
 ADMIN_NAME=Owner
@@ -70,24 +70,38 @@ sed -i "s|/opt/nexa|$APP_DIR|g" /etc/systemd/system/nexa.service /etc/systemd/sy
 systemctl daemon-reload
 systemctl enable --now nexa
 
-echo "==> Configuring Nginx (HTTP first, cert via certbot)"
-cp "$APP_DIR/deploy/nginx-host.conf" /etc/nginx/sites-available/nexa
-sed -i "s|server_name _;|server_name $DOMAIN;|g" /etc/nginx/sites-available/nexa
+echo "==> Configuring Nginx (HTTP first, then TLS via certbot)"
+# Phase 1: HTTP-only site so the ACME HTTP-01 challenge can be served.
+cat > /etc/nginx/sites-available/nexa <<EOF
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $DOMAIN;
+
+    client_max_body_size 30m;
+
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+EOF
+mkdir -p /var/www/certbot
 ln -sf /etc/nginx/sites-available/nexa /etc/nginx/sites-enabled/nexa
-# Temporarily serve HTTP-only until cert exists
-python3 - "$DOMAIN" <<'PY'
-import re, sys, pathlib
-p = pathlib.Path("/etc/nginx/sites-available/nexa")
-text = p.read_text()
-text = re.sub(r"listen 443 ssl;.*?(?=\n})", "", text, flags=re.S)
-text = re.sub(r"server \{[^}]*return 301 https[^}]*\}", "", text, flags=re.S)
-p.write_text(text)
-PY
-systemctl reload nginx
-certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect
+nginx -t && systemctl reload nginx
+
+# Phase 2: issue certificate and switch to full HTTPS config.
+certbot certonly --webroot -w /var/www/certbot -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL"
 cp "$APP_DIR/deploy/nginx-host.conf" /etc/nginx/sites-available/nexa
 sed -i "s|server_name _;|server_name $DOMAIN;|g" /etc/nginx/sites-available/nexa
-systemctl reload nginx
+sed -i "s|/etc/letsencrypt/live/nexa/|/etc/letsencrypt/live/$DOMAIN/|g" /etc/nginx/sites-available/nexa
+nginx -t && systemctl reload nginx
 
 echo "==> Configuring UFW firewall"
 ufw allow OpenSSH
