@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Syntax check (Python)
+        run: python -m compileall -q app bridge
+
+      - name: Syntax check (JavaScript)
+        run: |
+          node --check app/web/assets/core.js
+          node --check app/web/assets/views.js
+          node --check app/web/assets/app.js
+
+      - name: Shell check
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          shellcheck -S error install.sh install-from-github.sh update.sh deploy-to-github.sh publish-to-github.sh
+
+      - name: Boot smoke test
+        run: |
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8099 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8099/healthz >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8099/healthz
+          TOKEN=$(curl -fsS -X POST http://127.0.0.1:8099/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"admin@nexa.local","password":"ChangeMe123!"}' | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
+          for ep in /api/auth/overview /api/accounts /api/inbox/conversations /api/posts /api/automations /api/analytics /api/settings /api/users; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8099$ep)
+            echo "$ep -> $code"
+            test "$code" = "200"
+          done
+          kill $SERVER_PID
+
+      - name: Docker build
+        run: docker build -t nexa-ci .

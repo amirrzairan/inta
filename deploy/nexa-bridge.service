@@ -1,0 +1,26 @@
+[Unit]
+Description=Nexa Bridge (optional unofficial adapters, loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nexa
+Group=nexa
+WorkingDirectory=/opt/nexa/bridge
+Environment=NEXA_BRIDGE_HOST=127.0.0.1
+Environment=NEXA_BRIDGE_PORT=9099
+EnvironmentFile=/opt/nexa/data/secrets.env
+ExecStart=/opt/nexa/.venv/bin/python3 /opt/nexa/bridge/bridge.py
+Restart=on-failure
+RestartSec=5
+
+# Hardening — loopback only, no file access beyond what it needs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/nexa/bridge
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

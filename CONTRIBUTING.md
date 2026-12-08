@@ -1,0 +1,29 @@
+# Contributing to Nexa Social Suite
+
+## Development setup
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8080
+```
+
+Demo login (first boot): `admin@nexa.local` / `ChangeMe123!` — **change it**.
+
+## Ground rules
+
+1. **No secrets in git.** `.env`, `data/`, and `bridge/sessions.json` are ignored. Use `.env.example` / `bridge/sessions.json.example` as templates.
+2. **Backend**: keep routers thin; business logic belongs in `app/services/`. All DB access via `SessionLocal` sessions inside routers, closed in `finally`.
+3. **Frontend**: no build step, no CDN. ES2020, RTL-aware CSS logical properties, `esc()` for any user/API string injected into HTML.
+4. **Connectors**: must keep the `SendResult` contract. Never let a platform exception leak un-caught to the caller.
+5. **Migrations**: additive-only via `ensure_schema()` (new columns). Destructive changes need an explicit migration note in the PR.
+
+## Before opening a PR
+
+```bash
+python -m compileall -q app bridge
+node --check app/web/assets/core.js && node --check app/web/assets/views.js && node --check app/web/assets/app.js
+uvicorn app.main:app --port 8080 &  # then curl /healthz
+```
+
+CI runs the same checks plus an endpoint smoke test and a Docker build.

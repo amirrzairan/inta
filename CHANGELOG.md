@@ -1,0 +1,19 @@
+# Changelog
+
+## [1.1.0] — 2026-12-08
+
+### Added
+- Complete backend: FastAPI app with routers for auth, users (RBAC + invites), accounts, inbox, content (studio/posts/calendar/automations/analytics/settings/uploads), webhooks (Telegram / Meta / Bridge).
+- Strategy-pattern connectors for Instagram Graph, WhatsApp Cloud, Telegram Bot API, and the optional Bridge.
+- Services: keyword/AI automation engine, APScheduler publisher (due posts every 20s + Instagram metrics refresh every 6h), inbound webhook normalization (Contact/Conversation upsert + auto-reply).
+- Frontend SPA (no build step): FA/EN i18n, light/dark themes, RTL/LTR, command palette (Ctrl/Cmd+K), hash routing, SVG charts.
+- Bridge service (`bridge/`): loopback-only FastAPI on 127.0.0.1:9099, `X-Bridge-Token` auth, adapters for Instagram (Private Web API), Telegram (MTProto via Telethon), WhatsApp (whatsapp-web.js companion) with token-bucket rate limiting, retries, stable error codes, sample sessions file.
+- Deployment: systemd units, Nginx (host + Docker) with HSTS/CSP headers, Dockerfile (non-root uid 10001), docker-compose (nexa + nginx + bridge/certbot profiles), install/update/publish scripts.
+- CI/CD: GitHub Actions (compile + boot smoke + Docker build) and tag-triggered release workflow.
+- Docs: STRUCTURE, DEPLOYMENT, PROMPT, GITHUB-PUBLISH, PUSH-NOW.
+
+### Security
+- Platform tokens at rest encrypted with Fernet; JWT/Fernet keys bootstrapped into `data/secrets.env` (chmod 600).
+- Passwords: PBKDF2-SHA256, 240k iterations.
+- Meta webhooks: HMAC-SHA256 signature verification.
+- Invite tokens: single-use, 7-day expiry, bound to unregistered emails.

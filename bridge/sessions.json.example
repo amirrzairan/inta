@@ -1,0 +1,26 @@
+{
+  "_notice": "SAMPLE FILE — copy to sessions.json and fill in your own credentials. Never commit the real sessions.json. See bridge/README.md.",
+  "instagram": {
+    "default": {
+      "sessionid": "paste-from-browser-cookies",
+      "ds_user_id": "paste-from-browser-cookies",
+      "csrftoken": "paste-from-browser-cookies",
+      "device_id": "optional-stable-device-id"
+    }
+  },
+  "telegram": {
+    "default": {
+      "api_id": 12345678,
+      "api_hash": "paste-from-my.telegram.org",
+      "string_session": "paste-telethon-string-session",
+      "channel": "@your_channel_username_or_chat_id"
+    }
+  },
+  "whatsapp": {
+    "default": {
+      "endpoint": "http://127.0.0.1:3001",
+      "token": "companion-shared-secret",
+      "broadcast_list": ["+491701234567"]
+    }
+  }
+}

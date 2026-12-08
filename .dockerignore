@@ -1,0 +1,14 @@
+.git
+.gitignore
+data/
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+.env
+bridge/sessions.json
+docs/screenshots/
+.github/
+.vscode/
+.idea/
+dist/
