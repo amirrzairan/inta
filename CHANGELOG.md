@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2] — 2026-12-08
+
+### Fixed
+- `install.sh` refuses placeholder/example domains (`yourdomain.com`, `example.com`…) — using them made Certbot request a certificate for someone else's site, failing the HTTP-01 challenge.
+- `install.sh` now prints this server's public IP and warns when the domain's A record doesn't point here (the exact reason "Some challenges have failed" occurs).
+- Deployment docs: explicit troubleshooting entry for failed Certbot challenges.
+
 ## [1.1.1] — 2026-12-08
 
 ### Fixed

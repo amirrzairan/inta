@@ -21,6 +21,31 @@ if [[ -z "$DOMAIN" || -z "$EMAIL" ]]; then
   exit 1
 fi
 
+# Refuse placeholder domains — a classic copy-paste failure that makes Certbot
+# try to issue against someone else's site (wastes time, hits rate limits).
+LOWER_DOMAIN="${DOMAIN,,}"
+if [[ "$LOWER_DOMAIN" == *"yourdomain"* || "$LOWER_DOMAIN" == *"example.com"* \
+   || "$LOWER_DOMAIN" == *"example.org"* || "$LOWER_DOMAIN" == *"example.net"* \
+   || "$LOWER_DOMAIN" == "localhost" || "$LOWER_DOMAIN" == *"test.com"* ]]; then
+  echo "!! '$DOMAIN' looks like a placeholder/example domain — Certbot would request a certificate for someone else's site." >&2
+  echo "!! Pass YOUR real domain: sudo ./install.sh app.mycompany.com admin@mycompany.com" >&2
+  echo "!! No domain yet? Point a (free) one at this server first, e.g. DuckDNS/No-IP, or see docs/DEPLOYMENT.md §1 for a local HTTP-only install." >&2
+  exit 1
+fi
+
+# Warn (not block) if the A/AAAA records do not point at this server's public IP.
+PUBLIC_IP="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
+if [[ -n "$PUBLIC_IP" ]]; then
+  RESOLVED_A="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
+  RESOLVED_AAAA="$(getent ahostsv6 "$DOMAIN" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
+  if [[ "$RESOLVED_A" == *"$PUBLIC_IP"* ]]; then
+    echo "DNS A record for $DOMAIN -> $PUBLIC_IP (this server) ✓"
+  else
+    echo "!! WARNING: A record for $DOMAIN is '${RESOLVED_A:-none}' but this server's public IP is $PUBLIC_IP." >&2
+    echo "!! Certbot's HTTP-01 challenge will FAIL until DNS points here. AAAA: ${RESOLVED_AAAA:-none}" >&2
+  fi
+fi
+
 # systemd is required — fail fast with a helpful message in Docker/WSL etc.
 if ! command -v systemctl >/dev/null; then
   echo "!! systemctl not found — this installer targets systemd-based Ubuntu/Debian." >&2

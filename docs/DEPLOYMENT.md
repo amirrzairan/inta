@@ -185,6 +185,7 @@ sudo systemctl restart nexa
 | علامت | علت | راه‌حل |
 |---|---|---|
 | nginx.service is not active, cannot reload | nginx تازه نصب شده یا نیفتاده | از v1.1.1 نصب‌کننده خودش `enable --now nginx` می‌زند؛ روی نسخه‌های قدیمی‌تر: `sudo systemctl start nginx && sudo ./install.sh ...` |
+| Some challenges have failed (certbot) | دامنهٔ پِلیس‌هولدر (`yourdomain.com` مالِ شما نیست) یا DNS به این سرور اشاره نمی‌کند | `dig +short A دامنه` را با `curl https://api.ipify.org` مقایسه کنید؛ v1.1.2 دامنه‌های پِلیس‌هولدر را رد و DNS را چک می‌کند |
 | 502 Bad Gateway | اپ نیفتاده | `systemctl status nexa` → `journalctl -u nexa -n 50` |
 | لاگین خطای 401 | رمز عوض شده یا دیتابیس تازه | اگر admin ندارید: `sqlite3 data/nexa.db "select email,role from users"` |
 | وبهوک تلگرام نمی‌رسد | URL/secret اشتباه یا فایروال | `getWebhookInfo` تلگرام را چک کنید؛ 443 باز باشد |
