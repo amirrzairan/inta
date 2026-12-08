@@ -97,7 +97,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="Nexa Social Suite API", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="1.4.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [
@@ -139,7 +139,7 @@ async def spa_fallback(request: Request):
         # HTML must always be revalidated so browsers pick up new asset ?v= URLs
         return FileResponse(html_file, headers={"Cache-Control": "no-cache"})
     return HTMLResponse(
-        "<html><body><h1>Nexa Social Suite</h1><p>API server running. SPA assets missing.</p></body></html>"
+        "<html><body><h1>ARST</h1><p>API server running. SPA assets missing.</p></body></html>"
     )
 
 

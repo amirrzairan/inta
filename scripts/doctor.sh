@@ -60,10 +60,11 @@ info "nginx answers: HTTP $NGINXC (301/200 both fine — 502 means nginx can't r
 if [[ "$NGINXC" == "000" ]]; then bad "nginx/443 did not answer (down or DNS)"; elif [[ "$NGINXC" == "502" ]]; then bad "nginx cannot reach 127.0.0.1:8080 — proxy broken"; else ok "nginx path looks alive"; fi
 
 hr "5/7 Built frontend version"
-if grep -q 'v=1.2.1' "$APP_DIR/app/web/index.html" 2>/dev/null; then
-  ok "index.html serves cache-busted v1.3.1 assets"
+EXPECTED_VERSION="$(cat "$APP_DIR/VERSION" 2>/dev/null | tr -d '[:space:]')"
+if [[ -n "$EXPECTED_VERSION" ]] && grep -q "v=$EXPECTED_VERSION" "$APP_DIR/app/web/index.html" 2>/dev/null; then
+  ok "index.html serves cache-busted v$EXPECTED_VERSION assets"
 else
-  bad "index.html does NOT reference ?v=1.2.1 — server still runs an older build"
+  bad "index.html does NOT reference the current VERSION ($EXPECTED_VERSION) — server still runs an older build"
   info "Fix: sudo $APP_DIR/update.sh   then hard-refresh (Ctrl+Shift+R)"
 fi
 

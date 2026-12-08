@@ -36,7 +36,7 @@ function renderShell() {
   appEl.innerHTML = `
     <div class="shell">
       <aside class="sidebar" id="sidebar" aria-label="Main navigation">
-        <div class="sidebar-brand">${LOGO}<span class="brand-name">Nexa<em>Social Suite</em></span>
+        <div class="sidebar-brand">${LOGO}<span class="brand-wrap"><span class="brand-name">ARST</span><span class="brand-byline">کاری از امیررضا صالحی</span></span>
           <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="${esc(t('cancel'))}">${icon('x', 18)}</button>
         </div>
         <nav class="sidebar-nav">${navHtml}</nav>
@@ -55,7 +55,7 @@ function renderShell() {
         <header class="topbar">
           <div class="topbar-start">
             <button class="icon-btn sidebar-toggle" id="sidebar-toggle" aria-label="Menu">${icon('menu', 20)}</button>
-            <nav class="breadcrumb" aria-label="Breadcrumb"><span class="crumb">Nexa</span><span class="crumb-sep">${icon('chevron_left', 14)}</span><span class="crumb current">${esc(t(current.icon === 'profile' ? 'profile' : current.hash.slice(1)))}</span></nav>
+            <nav class="breadcrumb" aria-label="Breadcrumb"><span class="crumb">ARST</span><span class="crumb-sep">${icon('chevron_left', 14)}</span><span class="crumb current">${esc(t(current.icon === 'profile' ? 'profile' : current.hash.slice(1)))}</span></nav>
           </div>
           <div class="topbar-end">
             <button class="topbar-search" id="topbar-search" aria-label="${esc(t('search'))}">${icon('search', 15)}<span>${esc(t('search'))}…</span><kbd>Ctrl K</kbd></button>
@@ -71,7 +71,7 @@ function renderShell() {
           </div>
         </header>
         <main class="page" id="page-content" tabindex="-1"></main>
-        <footer class="statusbar"><span class="statusbar-item">${icon('shield', 12)} Nexa v${APP_VERSION}</span><span class="statusbar-sep">·</span><span class="statusbar-item">${esc(t('api_status'))}: <strong>${esc(t('operational'))}</strong></span><span class="statusbar-sep">·</span><span class="statusbar-item">insta.amirrezasalehi.ir</span><span class="statusbar-item statusbar-end mono" id="statusbar-clock"></span></footer>
+        <footer class="statusbar"><span class="statusbar-item">${icon('shield', 12)} ARST v${APP_VERSION}</span><span class="statusbar-sep">·</span><span class="statusbar-item">${esc(t('api_status'))}: <strong>${esc(t('operational'))}</strong></span><span class="statusbar-sep">·</span><span class="statusbar-item">insta.amirrezasalehi.ir · کاری از امیررضا صالحی</span><span class="statusbar-item statusbar-kbd"><kbd>Ctrl</kbd> <kbd>K</kbd></span><span class="statusbar-item statusbar-end mono" id="statusbar-clock"></span></footer>
       </div>
     </div>`;
 
@@ -205,9 +205,9 @@ function renderLogin() {
     <div class="login-shell">
       <div class="login-brand-panel auth-visual">
         <div class="auth-overlay"></div>
-        <div class="lb-top">${LOGO}<span class="lb-name">Nexa <em>Social Suite</em></span></div>
+        <div class="lb-top">${LOGO}<span class="lb-name">ARST <em>Amirreza Salehi</em></span></div>
         <div class="lb-bottom">
-          <div class="lb-badge">${icon('spark', 14)} Nexa v${APP_VERSION} · insta.amirrezasalehi.ir</div>
+          <div class="lb-badge">${icon('spark', 14)} ARST v${APP_VERSION} · insta.amirrezasalehi.ir</div>
           <h1 class="lb-headline">${NX.lang === 'fa' ? 'همهٔ عملیات شبکه‌های اجتماعی، در یک مرکز فرماندهی' : 'All your social operations in one command center'}</h1>
           <div class="auth-chips"><span class="auth-chip" style="animation-delay:.1s">${icon('trending_up', 13)} Reach +38%</span><span class="auth-chip" style="animation-delay:.25s">${icon('message', 13)} ${NX.lang === 'fa' ? 'پاسخ‌گویی سریع' : 'Fast replies'}</span><span class="auth-chip" style="animation-delay:.4s">${icon('zap', 13)} ${NX.lang === 'fa' ? 'اتوماسیون هوشمند' : 'Smart automation'}</span></div>
           <ul class="lb-points">
@@ -236,6 +236,7 @@ function renderLogin() {
           <p class="auth-switch"><button class="link-btn" id="to-register">${esc(t('no_account'))}</button></p>
           <p class="login-foot">${icon('shield', 13)} ${NX.lang === 'fa' ? 'اتصال امن · رمزنگاری پایان‌به‌پایان در انتقال' : 'Secure connection · TLS in transit'}</p>
         </div>
+        <div class="login-credit"><span class="login-credit-line"></span><span class="login-credit-text">${icon('rocket', 13)} کاری از <strong>امیررضا صالحی</strong> — ARST</span><span class="login-credit-line"></span></div>
       </div>
     </div>`;
 
@@ -274,7 +275,7 @@ function renderRegisterPage() {
   const appEl = document.getElementById('app');
   applyLangDir();
   applyTheme();
-  if (!document.title) document.title = 'Nexa';
+  if (!document.title) document.title = 'ARST';
   appEl.innerHTML = `<div id="register-view">${viewRegister()}</div>`;
   const bind = () => {
     document.getElementById('to-login')?.addEventListener('click', () => { window.location.hash = ''; renderLogin(); });

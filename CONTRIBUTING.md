@@ -1,4 +1,6 @@
-# Contributing to Nexa Social Suite
+# Contributing to ARST (Amirreza Salehi Social Tooling)
+
+> Service unit/paths/env vars intentionally stay `nexa*` for production stability; the product brand is **ARST**.
 
 ## Development setup
 

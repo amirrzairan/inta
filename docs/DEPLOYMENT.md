@@ -1,6 +1,6 @@
-# Nexa Social Suite — مرجع استقرار و API
+# ARST — مرجع استقرار و API (کاری از امیررضا صالحی)
 
-> آخرین بروزرسانی: v1.3.1 · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
+> آخرین بروزرسانی: v1.4.0 · سرویس systemd و مسیر /opt/nexa و دیتابیس nexa.db عمداً همان‌ها می‌مانند (پایداری استقرار) — برند نمایشی ARST است. · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
 
 ## ۰) پیش‌نیازها
 
@@ -119,7 +119,7 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
 
-## ۴) مرجع API (v1.3.1)
+## ۴) مرجع API (v1.4.0)
 
 احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
 

@@ -40,6 +40,14 @@ function skeletonRows(cols, rows = 5) {
 function viewDashboard() {
   return `
     <div class="kpi-grid" id="kpi-grid">${'<div class="kpi-card skeleton"></div>'.repeat(4)}</div>
+    <div class="quick-actions" aria-label="${esc(t('quick_actions'))}">
+      <button class="qa-btn" onclick="navigate('#studio')">${icon('studio', 17)}<span>${NX.lang === 'fa' ? 'پست جدید' : 'New post'}</span></button>
+      <button class="qa-btn" onclick="navigate('#inbox')">${icon('inbox', 17)}<span>${NX.lang === 'fa' ? 'صندوق پیام' : 'Inbox'}</span></button>
+      <button class="qa-btn" onclick="navigate('#accounts')">${icon('accounts', 17)}<span>${NX.lang === 'fa' ? 'افزودن کانال' : 'Add channel'}</span></button>
+      <button class="qa-btn" onclick="navigate('#schedule')">${icon('schedule', 17)}<span>${NX.lang === 'fa' ? 'زمان‌بندی' : 'Schedule'}</span></button>
+      <button class="qa-btn" onclick="navigate('#automations')">${icon('automations', 17)}<span>${NX.lang === 'fa' ? 'اتوماسیون' : 'Automation'}</span></button>
+      <button class="qa-btn" onclick="navigate('#analytics')">${icon('analytics', 17)}<span>${NX.lang === 'fa' ? 'تحلیل عملکرد' : 'Analytics'}</span></button>
+    </div>
     <div class="dash-grid">
       <div class="card">
         <div class="card-header"><div class="card-title">${icon('analytics', 16)}<h3>${esc(t('reach_trend'))}</h3></div><a class="card-link" href="#analytics">${esc(t('analytics'))} ${icon('chevron_left', 14)}</a></div>
@@ -513,7 +521,7 @@ function viewStudio() {
         <div class="card preview-card">
           <div class="card-header"><div class="card-title">${icon('profile', 16)}<h3>${esc(t('live_preview'))}</h3></div></div>
           <div class="preview-phone">
-            <div class="preview-head"><span class="avatar" style="background:#4f46e5;width:34px;height:34px;font-size:15px">N</span><div><div class="preview-name">insta.amirrezasalehi.ir</div><div class="preview-handle">Nexa · ${esc(t('production'))}</div></div></div>
+            <div class="preview-head"><span class="avatar" style="background:#4f46e5;width:34px;height:34px;font-size:15px">A</span><div><div class="preview-name">insta.amirrezasalehi.ir</div><div class="preview-handle">ARST · ${esc(t('production'))}</div></div></div>
             <div class="preview-body" id="preview-body"><span class="muted">${esc(t('post_body'))}</span></div>
             <div class="preview-foot"><span>${icon('message', 14)} 0</span><span>${icon('analytics', 14)}</span><span>${icon('send', 14)}</span></div>
           </div>
@@ -863,7 +871,7 @@ function exportAnalyticsCsv() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'nexa-analytics.csv';
+  a.download = 'arst-analytics.csv';
   a.click();
   URL.revokeObjectURL(url);
   toast(t('success'));
@@ -957,14 +965,19 @@ function viewSettings() {
         </form>
       </div>
       <div class="settings-side">
-        <div class="card">
-          <div class="card-header"><div class="card-title">${icon('info', 16)}<h3>${esc(t('about'))}</h3></div></div>
+        <div class="card about-card">
+          <div class="about-head">${LOGO}
+            <div><div class="about-name">ARST <span>Amirreza Salehi</span></div><div class="about-tag">${NX.lang === 'fa' ? 'مرکز فرماندهی شبکه‌های اجتماعی' : 'Social command center'}</div></div>
+          </div>
+          <p class="about-desc">${NX.lang === 'fa' ? 'داشبورد، اینباکس یکپارچه، انتشار زمان‌بندی‌شده، اتوماسیون و گزارش‌گیری — همهٔ کانال‌هایتان از یک سایت.' : 'Dashboard, unified inbox, scheduled publishing, automation and analytics — every channel from one site.'}</p>
+          <div class="about-chips"><span>FastAPI</span><span>SQLAlchemy</span><span>SQLite</span><span>Vanilla SPA</span><span>RTL/FA</span></div>
           <dl class="about-list">
             <div><dt>${esc(t('version'))}</dt><dd class="mono">v${APP_VERSION}</dd></div>
             <div><dt>${esc(t('storage'))}</dt><dd class="mono">data/nexa.db</dd></div>
             <div><dt>${esc(t('api_status'))}</dt><dd id="about-health">…</dd></div>
             <div><dt>${esc(t('role'))}</dt><dd id="about-role">…</dd></div>
           </dl>
+          <div class="about-foot">${icon('rocket', 14)} ${NX.lang === 'fa' ? 'طراحی و توسعه:' : 'Designed & built by'} <strong>${NX.lang === 'fa' ? 'امیررضا صالحی' : 'Amirreza Salehi'}</strong> — ARST<br><a class="card-link" href="https://insta.amirrezasalehi.ir" target="_blank" rel="noopener">${icon('external', 12)} insta.amirrezasalehi.ir</a></div>
         </div>
         <div class="card">
           <div class="card-header"><div class="card-title">${icon('shield', 16)}<h3>${esc(t('danger_zone'))}</h3></div></div>
@@ -1014,7 +1027,7 @@ function viewProfile() {
           <div><div class="profile-name">${esc(u.name || '—')}</div><div class="profile-email">${esc(u.email || '')}</div><span class="pill pill-role-${esc(u.role || 'member')}">${esc(u.role || 'member')}</span></div>
         </div>
         <div class="profile-meta">
-          <div><span class="muted">${esc(t('version'))}</span><span class="mono">Nexa v${APP_VERSION}</span></div>
+          <div><span class="muted">${esc(t('version'))}</span><span class="mono">ARST v${APP_VERSION}</span></div>
           <div><span class="muted">${esc(t('api_status'))}</span><span class="status-pill ok">${esc(t('operational'))}</span></div>
         </div>
       </div>
@@ -1026,6 +1039,9 @@ function viewProfile() {
               <button class="seg-btn ${NX.theme === 'light' ? 'active' : ''}" onclick="setThemePref('light')">${icon('sun', 15)} ${esc(t('light'))}</button>
               <button class="seg-btn ${NX.theme === 'dark' ? 'active' : ''}" onclick="setThemePref('dark')">${icon('moon', 15)} ${esc(t('dark'))}</button>
             </div>
+          </div>
+          <div class="appearance-row"><span>${NX.lang === 'fa' ? 'رنگ اصلی' : 'Accent color'}</span>
+            <div class="accent-swatches" id="accent-swatches"></div>
           </div>
           <div class="appearance-row"><span>${esc(t('language'))}</span>
             <div class="segmented">
@@ -1058,6 +1074,21 @@ async function changePasswordFromForm(e) {
 
 function setThemePref(theme) { NX.theme = theme; saveState(); applyTheme(); renderShell(); navigate('#profile'); }
 function setLangPref(lang) { NX.lang = lang; saveState(); applyLangDir(); boot(); }
+const ACCENTS = [
+  { id: 'indigo', color: '#6366f1', label: 'Indigo' },
+  { id: 'violet', color: '#8b5cf6', label: 'Violet' },
+  { id: 'cyan',   color: '#06b6d4', label: 'Cyan' },
+  { id: 'emerald', color: '#10b981', label: 'Emerald' },
+  { id: 'amber',  color: '#f59e0b', label: 'Amber' },
+  { id: 'rose',   color: '#f43f5e', label: 'Rose' }
+];
+function renderAccentSwatches() {
+  const host = document.getElementById('accent-swatches');
+  if (!host) return;
+  host.innerHTML = ACCENTS.map(a => `<button class="accent-swatch ${NX.accent === a.id ? 'active' : ''}" style="--sw:${a.color}" data-accent="${a.id}" title="${a.label}" aria-label="${a.label}" aria-pressed="${NX.accent === a.id}"></button>`).join('');
+  host.querySelectorAll('.accent-swatch').forEach(btn => btn.addEventListener('click', () => setAccentPref(btn.getAttribute('data-accent'))));
+}
+function setAccentPref(accent) { NX.accent = accent; saveState(); applyAccent(); renderAccentSwatches(); }
 
 /* ================================================================== */
 /* Register (public self-signup → member)                              */
@@ -1067,9 +1098,9 @@ function viewRegister() {
     <div class="login-shell">
       <div class="login-brand-panel auth-visual">
         <div class="auth-overlay"></div>
-        <div class="lb-top">${LOGO}<span class="lb-name">Nexa <em>Social Suite</em></span></div>
+        <div class="lb-top">${LOGO}<span class="lb-name">ARST <em>Amirreza Salehi</em></span></div>
         <div class="lb-bottom">
-          <div class="lb-badge">${icon('spark', 14)} Nexa v${APP_VERSION} · insta.amirrezasalehi.ir</div>
+          <div class="lb-badge">${icon('spark', 14)} ARST v${APP_VERSION} · insta.amirrezasalehi.ir</div>
           <h1 class="lb-headline">${NX.lang === 'fa' ? 'همهٔ عملیات شبکه‌های اجتماعی، در یک مرکز فرماندهی' : 'All your social operations in one command center'}</h1>
           <div class="auth-chips"><span class="auth-chip" style="animation-delay:.1s">${icon('trending_up', 13)} Reach +38%</span><span class="auth-chip" style="animation-delay:.25s">${icon('message', 13)} ${NX.lang === 'fa' ? 'پاسخ‌گویی سریع' : 'Fast replies'}</span><span class="auth-chip" style="animation-delay:.4s">${icon('zap', 13)} ${NX.lang === 'fa' ? 'اتوماسیون هوشمند' : 'Smart automation'}</span></div>
         </div>
@@ -1088,6 +1119,7 @@ function viewRegister() {
           </form>
           <p class="auth-switch"><button class="link-btn" id="to-login">${esc(t('have_account'))}</button></p>
         </div>
+        <div class="login-credit"><span class="login-credit-line"></span><span class="login-credit-text">${icon('rocket', 13)} کاری از <strong>امیررضا صالحی</strong> — ARST</span><span class="login-credit-line"></span></div>
       </div>
     </div>`;
 }
@@ -1099,8 +1131,8 @@ function viewInvite() {
   return `
     <div class="login-shell">
       <div class="login-brand-panel">
-        <div class="lb-top">${LOGO}<span class="lb-name">Nexa <em>Social Suite</em></span></div>
-        <div class="lb-bottom"><div class="lb-badge">${icon('spark', 14)} Nexa v${APP_VERSION}</div><h1 class="lb-headline">${NX.lang === 'fa' ? 'عملیات شبکه‌های اجتماعی در یک مرکز واحد' : 'All your social operations in one command center'}</h1></div>
+        <div class="lb-top">${LOGO}<span class="lb-name">ARST <em>Amirreza Salehi</em></span></div>
+        <div class="lb-bottom"><div class="lb-badge">${icon('spark', 14)} ARST v${APP_VERSION}</div><h1 class="lb-headline">${NX.lang === 'fa' ? 'عملیات شبکه‌های اجتماعی در یک مرکز واحد' : 'All your social operations in one command center'}</h1></div>
       </div>
       <div class="login-form-panel">
         <div class="login-card">
@@ -1125,10 +1157,134 @@ const ROUTES = [
   { hash: '#inbox', view: viewInbox, load: loadConversations, group: 'operations', icon: 'inbox' },
   { hash: '#accounts', view: viewAccounts, load: loadAccounts, group: 'operations', icon: 'accounts' },
   { hash: '#team', view: viewTeam, load: loadTeam, group: 'operations', icon: 'team', adminOnly: true },
+  { hash: '#instagram', view: viewInstagram, load: loadInstagram, group: 'content', icon: 'instagram' },
   { hash: '#studio', view: viewStudio, load: loadScheduleSidebar, group: 'content', icon: 'studio', after: () => bindStudioPreview() },
   { hash: '#schedule', view: viewSchedule, load: loadSchedule, group: 'content', icon: 'schedule' },
   { hash: '#automations', view: viewAutomations, load: loadAutomations, group: 'growth', icon: 'automations' },
   { hash: '#analytics', view: viewAnalytics, load: loadAnalytics, group: 'growth', icon: 'analytics' },
   { hash: '#settings', view: viewSettings, load: loadSettings, group: 'system', icon: 'settings' },
-  { hash: '#profile', view: viewProfile, load: null, group: 'system', icon: 'profile' }
+  { hash: '#profile', view: viewProfile, load: () => setTimeout(renderAccentSwatches, 0), group: 'system', icon: 'profile' }
 ];
+
+/* ================================================================== */
+/* Instagram — phone-frame profile preview (local data, live feel)      */
+/* ================================================================== */
+function viewInstagram() {
+  return `
+    <div class="ig-layout">
+      <div class="ig-phone card" dir="ltr">
+        <div class="ig-statusbar"><span>9:41</span><span class="ig-status-icons">${icon('wifi', 12)} 5G ${icon('shield', 12)}</span></div>
+        <div class="ig-topbar">${icon('chevron_left', 18)}<b id="ig-handle-top">instagram</b>${icon('lock', 12)}${icon('more-horizontal', 16)}</div>
+        <div class="ig-profile">
+          <div class="ig-avatar-ring">${avatarHtml('?', '#e1306c', 74)}</div>
+          <div class="ig-profile-meta">
+            <div class="ig-stats"><div><b id="ig-posts-count">0</b><span>${NX.lang === 'fa' ? 'پست' : 'posts'}</span></div><div><b id="ig-followers">0</b><span>${NX.lang === 'fa' ? 'فالوور' : 'followers'}</span></div><div><b id="ig-reach">0</b><span>${NX.lang === 'fa' ? 'بازدید ۳۰ روز' : 'reach 30d'}</span></div></div>
+          </div>
+        </div>
+        <div class="ig-id"><b id="ig-name">—</b><span class="ig-handle-sub" id="ig-handle">@—</span></div>
+        <p class="ig-bio" id="ig-bio"></p>
+        <div class="ig-cta-row"><button class="ig-btn ig-btn-primary" id="ig-follow-btn" onclick="igToggleFollow()">Follow</button><button class="ig-btn" id="ig-message-btn">Message</button><button class="ig-btn ig-btn-icon" onclick="igCopyLink()" aria-label="copy link">${icon('link', 15)}</button></div>
+        <div class="ig-highlights"><div class="ig-highlight"><span class="ig-highlight-circle">${icon('spark', 15)}</span>${NX.lang === 'fa' ? 'تازه‌ها' : 'New'}</div><div class="ig-highlight"><span class="ig-highlight-circle">${icon('trending_up', 15)}</span>${NX.lang === 'fa' ? 'محصولات' : 'Products'}</div><div class="ig-highlight"><span class="ig-highlight-circle">${icon('message', 15)}</span>${NX.lang === 'fa' ? 'سوالات' : 'FAQ'}</div></div>
+        <div class="ig-tabs">${icon('grid-3', 17)}${icon('film', 17)}${icon('user-tag', 17)}</div>
+        <div class="ig-grid" id="ig-grid">${'<div class="ig-tile ig-tile-skeleton"></div>'.repeat(9)}</div>
+      </div>
+      <div class="ig-side">
+        <div class="card">
+          <div class="card-header"><div class="card-title">${icon('instagram', 16)}<h3>${NX.lang === 'fa' ? 'وضعیت اتصال' : 'Connection status'}</h3></div><span id="ig-status-pill"></span></div>
+          <p class="card-note" id="ig-status-note">${esc(t('loading'))}</p>
+          <div class="btn-row"><button class="btn btn-secondary btn-sm" id="ig-test-btn">${icon('check_circle', 15)} ${esc(t('test'))}</button><button class="btn btn-ghost btn-sm" onclick="navigate('#accounts')">${icon('accounts', 15)} ${esc(t('accounts'))}</button></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">${icon('zap', 16)}<h3>${NX.lang === 'fa' ? 'اتصال واقعی به اینستاگرام' : 'Connect real Instagram'}</h3></div></div>
+          <ol class="ig-steps">
+            <li>${NX.lang === 'fa' ? 'اکانت Business/Creator + لینک به Facebook Page' : 'Business/Creator account + linked Facebook Page'}</li>
+            <li>${NX.lang === 'fa' ? 'اپ Meta + Instagram Graph API + توکن بلندمدت' : 'Meta app + Instagram Graph API + long-lived token'}</li>
+            <li>${NX.lang === 'fa' ? 'در «مرکز اتصال» ثبت و «تست» بزنید' : 'Add it in the Connection center and hit “Test”'}</li>
+          </ol>
+          <div class="btn-row"><button class="btn btn-secondary btn-sm" onclick="navigate('#accounts')">${icon('chevron_left', 15)} ${NX.lang === 'fa' ? 'مرکز اتصال' : 'Connection center'}</button><button class="btn btn-ghost btn-sm" onclick="navigate('#studio')">${icon('studio', 15)} ${esc(t('studio'))}</button></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">${icon('activity', 16)}<h3>${NX.lang === 'fa' ? 'آخرین پست‌ها' : 'Latest posts'}</h3></div></div>
+          <div id="ig-latest" class="ig-latest">${esc(t('loading'))}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+let igState = { account: null, handle: '' };
+function igToggleFollow() {
+  const btn = document.getElementById('ig-follow-btn');
+  if (!btn) return;
+  const on = btn.classList.toggle('is-following');
+  btn.textContent = on ? (NX.lang === 'fa' ? 'دنبال می‌کنید' : 'Following') : 'Follow';
+}
+function igCopyLink() { if (igState.handle) { copyText('https://www.instagram.com/' + igState.handle + '/'); toast(t('copied')); } }
+function normalizeIgHandle(h) { return String(h || '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/$/, '').replace(/^@/, ''); }
+function igTileHue(i) { return [265, 330, 15, 200, 160, 285, 45, 230, 0][i % 9]; }
+async function loadInstagram() {
+  const grid = document.getElementById('ig-grid');
+  const latest = document.getElementById('ig-latest');
+  const [accountsR, postsR, analyticsR] = await Promise.allSettled([api('/accounts'), api('/posts'), api('/analytics')]);
+  const accounts = accountsR.status === 'fulfilled' ? accountsR.value : [];
+  const posts = postsR.status === 'fulfilled' ? postsR.value : [];
+  const analytics = analyticsR.status === 'fulfilled' ? analyticsR.value : { metrics: [] };
+  const igAccounts = accounts.filter(a => a.platform === 'instagram');
+  const account = igAccounts.find(a => a.status === 'connected') || igAccounts[0] || null;
+  // refresh the avatar initial from the connected account
+  const ring = document.querySelector('.ig-avatar-ring .avatar');
+  if (ring) ring.textContent = esc((account?.title || account?.handle || 'A').trim().charAt(0).toUpperCase());
+  igState.account = account;
+  const handle = account ? normalizeIgHandle(account.handle || account.title) : 'instagram';
+  igState.handle = handle;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('ig-handle-top', handle || 'instagram'); set('ig-handle', '@' + (handle || '—')); set('ig-name', account?.title || (NX.lang === 'fa' ? 'کانال اینستاگرام' : 'Instagram channel'));
+  set('ig-bio', account?.meta?.bio || (NX.lang === 'fa' ? 'بیو هنوز تنظیم نشده — در Meta پروفایل اینستاگرام ثبت و همگام‌سازی کنید.' : 'No bio yet — connect the Instagram account to sync your profile.'));
+  const igPosts = posts.filter(p => String(p.account_id) === String(account?.id) || (Array.isArray(p.targets) && p.targets.some(t => String(t?.account_id) === String(account?.id) || t?.platform === 'instagram')));
+  const igPublished = igPosts.filter(p => p.status === 'published');
+  set('ig-posts-count', nf(account ? Math.max(igPublished.length, 0) : 0));
+  set('ig-followers', compact(account?.followers || 0));
+  const reach30d = (analytics.metrics || []).slice(-30).reduce((a, m) => a + (m.reach || 0), 0);
+  set('ig-reach', compact(reach30d));
+  // status pill + note
+  const pill = document.getElementById('ig-status-pill');
+  if (pill) pill.innerHTML = account ? statusPill(account.status) : `<span class="status-pill bad">${esc(t('disconnected'))}</span>`;
+  const note = document.getElementById('ig-status-note');
+  if (note) note.textContent = account
+    ? (account.status === 'connected' ? (NX.lang === 'fa' ? 'اتصال برقرار است. داده‌های این صفحه از پنل خوانده می‌شود.' : 'Connected. This page renders live data from the panel.') : (NX.lang === 'fa' ? 'اتصال خراب است — دکمهٔ «آزمون اتصال» را بزنید.' : 'Connection is broken — hit “Test connection”.'))
+    : (NX.lang === 'fa' ? 'هنوز هیچ کانال اینستاگرامی ثبت نشده. از «مرکز اتصال» یکی اضافه کنید.' : 'No Instagram channel yet — add one in the Connection center.');
+  const testBtn = document.getElementById('ig-test-btn');
+  if (testBtn) testBtn.onclick = () => account ? testAccount(account.id) : navigate('#accounts');
+  const msgBtn = document.getElementById('ig-message-btn');
+  if (msgBtn) msgBtn.onclick = () => window.open('https://www.instagram.com/' + handle + '/', '_blank', 'noopener');
+  // grid tiles
+  const tiles = igPosts.slice(0, 9);
+  if (grid) {
+    grid.innerHTML = tiles.length
+      ? tiles.map((p, i) => {
+          const img = Array.isArray(p.media) && p.media.length ? (typeof p.media[0] === 'string' ? p.media[0] : (p.media[0]?.url || p.media[0]?.src || '')) : '';
+          const caption = esc((p.body || p.title || '').slice(0, 90));
+          return `<button class="ig-tile" style="background:linear-gradient(150deg,hsl(${igTileHue(i)},60%,42%),hsl(${(igTileHue(i)+38)%360},62%,22%))" onclick="igOpenPost(${p.id})" type="button">
+            ${img ? `<img src="${esc(img)}" alt="${caption}" loading="lazy" onerror="this.remove()">` : icon('instagram', 26)}
+            <span class="ig-tile-status">${icon(p.status === 'published' ? 'check_circle' : p.status === 'scheduled' ? 'schedule' : 'edit', 12)}</span>
+            <span class="ig-tile-caption">${caption || '—'}</span>
+          </button>`;
+        }).join('')
+      : `<div class="ig-empty">${icon('instagram', 34)}<p>${NX.lang === 'fa' ? 'هنوز پستی برای این کانال ثبت نشده' : 'No posts for this channel yet'}</p></div>`;
+  }
+  if (latest) {
+    latest.innerHTML = igPosts.slice(0, 4).map(p => `
+      <button class="ig-latest-item" onclick="igOpenPost(${p.id})" type="button">
+        <span class="ig-latest-title">${esc((p.title || p.body || '—').slice(0, 80))}</span>
+        <span class="ig-latest-meta">${esc(p.status)} · ${esc(relTime(p.published_at || p.created_at))}</span>
+      </button>`).join('') || `<p class="muted">${esc(t('no_data'))}</p>`;
+  }
+}
+function igOpenPost(id) {
+  api('/posts').then(posts => {
+    const p = posts.find(x => String(x.id) === String(id));
+    if (!p) return;
+    modal(NX.lang === 'fa' ? 'جزئیات پست' : 'Post details', `
+      <div class="ig-post-modal"><div class="ig-post-meta"><span class="status-pill ${p.status === 'published' ? 'ok' : 'warn'}">${esc(p.status)}</span><time>${esc(p.published_at ? new Date(p.published_at).toLocaleString(NX.lang === 'fa' ? 'fa-IR' : 'en-GB') : '—')}</time></div>
+      <div class="ig-post-body">${esc(p.title ? p.title + '\n' : '')}${esc(p.body || '')}</div></div>`, null, NX.lang === 'fa' ? 'بستن' : 'Close');
+  }).catch(err => toast(err.message, 'danger'));
+}

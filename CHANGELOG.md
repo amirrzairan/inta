@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.4.0] — 2026-12-08
+
+### Changed — rebrand: **ARST** (کاری از امیررضا صالحی)
+Product rebranded from "Nexa Social Suite" to **ARST — Amirreza Salehi Social Tooling**. New geometric logo (`app/web/assets/brand/logo.svg`, regenerated `logo-512.png`), new boot splash, updated `<title>`, login/register/sidebar/statusbar/settings bylines ("کاری از امیررضا صالحی — ARST"). Operational identifiers intentionally unchanged for production stability: `nexa.service`, `/opt/nexa`, `data/nexa.db`, `NEXA_*` env vars, `localStorage['nexa.*']` keys.
+
+### Added — v1.4.0 redesign layer + features
+- **Boot splash v2**: conic-gradient halo ring, breathing gradient logo tile with inline SVG, shimmer progress bar, fa byline.
+- **Accent system**: 6 selectable accent palettes (indigo/violet/cyan/emerald/amber/rose) — `data-accent` on `<html>`, persisted in `localStorage['nexa.accent']`, switcher in Profile → appearance (swatch buttons).
+- **Dashboard quick actions**: one-tap shortcuts to Studio/Inbox/Channels/Schedule/Automations/Analytics.
+- **About ARST card** (Settings): logo, tagline, stack chips, version/storage/health/role, byline + site link.
+- **Motion/polish**: aurora radial background on pages, card entrance rise, hover glow borders, KPI gradient numerals, nav-item active gradient bar, badge pulse, themed scrollbars, topbar gradient hairline, `prefers-reduced-motion` respected.
+- **Connect providers**: Facebook (Pages/Messenger) and Discord + Slack bots (send message, status check) join the official connector set; `POST /api/accounts/{id}/send-test` sends a real test message; 6 accent-aware connector icons.
+- **Connection center** on the Channels page: all 10 platforms (official API vs. bridge), fa/en step-by-step setup guides in modals with official portal links.
+- **Instagram preview page** (`#instagram`): phone-frame profile mock rendered from local data (followers/reach KPIs, post grid, status pill, connect hints).
+- `docs/CONNECTORS.md`: fa/en connection guide (BotFather, Meta Business/Graph, Discord/Slack portals, bridge for Iranian platforms).
+
+### Fixed
+- `views.js` profile page showed stale "Nexa v" version label.
+
+### Notes
+No default/seed credentials in the repo. Production continues to run as `nexa.service` from `/opt/nexa` — update via `sudo /opt/nexa/update.sh`.
+
 ## [1.3.1] — 2026-12-08
 
 ### Fixed — root cause of the production 502 (`table users already exists`)

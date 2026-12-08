@@ -1,9 +1,11 @@
-# Nexa Social Suite
+# ARST — کاری از امیررضا صالحی
+
+> مرکز فرماندهی شبکه‌های اجتماعی با داشبورد، اینباکس یکپارچه، انتشار زمان‌بندی‌شده، اتوماسیون و گزارش‌گیری — تمام پلتفرم‌ها از یک سایت.
 
 > مدیریت حرفه‌ای شبکه‌های اجتماعی — اینستاگرام، واتساپ و تلگرام — در یک پنل Self-hosted.
 > FastAPI + SQLAlchemy + SPA بدون build · تم دارک/لایت · RTL فارسی/انگلیسی · اتوماسیون هوشمند AI
 
-![version](https://img.shields.io/badge/version-1.3.1-indigo)
+![version](https://img.shields.io/badge/version-1.4.0-indigo)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 
@@ -12,6 +14,13 @@
 | ![Dashboard dark](docs/screenshots/dashboard-dark.png) | ![Dashboard light](docs/screenshots/dashboard-light.png) |
 
 > 🌐 **آدرس نمونه ( production واقعی):** [https://insta.amirrezasalehi.ir/](https://insta.amirrezasalehi.ir/)
+
+## جدید در v1.4.0 — برند ARST
+
+- **ARST — کاری از امیررضا صالحی**: لوگوی هندسی جدید، اسپلش بوت متحرک (halo + progress shimmer)، aurora پس‌زمینه، accent system با ۶ رنگ قابل انتخاب (Profile → رنگ اصلی)، quick actions در داشبورد، کارت «دربارهٔ ARST» در تنظیمات.
+- **مرکز اتصال** در صفحهٔ کانال‌ها: ۱۰ پلتفرم (۶ رسمی: تلگرام/واتساپ/اینستاگرام/فیسبوک/دیسکورد/اسلاک + ۴ ایرانی از طریق bridge) با راهنمای فارسی/انگلیسی مرحله‌به‌مرحله داخل اپ — [docs/CONNECTORS.md](docs/CONNECTORS.md).
+- **پیش‌نمایش اینستاگرام** (`#instagram`): نمای پروفایل Business با داده‌های محلی، grid پست‌ها، KPI و تست اتصال.
+- **ارسال پیام آزمایشی** واقعی برای هر کانال رسمی (`POST /api/accounts/{id}/send-test`).
 
 ## قابلیت‌ها
 
@@ -64,3 +73,6 @@ cd bridge && python3 bridge.py    # 127.0.0.1:9099 · X-Bridge-Token
 ## مجوز
 
 MIT — [LICENSE](LICENSE)
+
+---
+**ARST — کاری از امیررضا صالحی** · [insta.amirrezasalehi.ir](https://insta.amirrezasalehi.ir/)
