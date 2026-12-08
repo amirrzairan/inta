@@ -5,7 +5,7 @@
 > مدیریت حرفه‌ای شبکه‌های اجتماعی — اینستاگرام، واتساپ و تلگرام — در یک پنل Self-hosted.
 > FastAPI + SQLAlchemy + SPA بدون build · تم دارک/لایت · RTL فارسی/انگلیسی · اتوماسیون هوشمند AI
 
-![version](https://img.shields.io/badge/version-1.4.0-indigo)
+![version](https://img.shields.io/badge/version-1.5.0-indigo)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 
@@ -15,12 +15,20 @@
 
 > 🌐 **آدرس نمونه ( production واقعی):** [https://insta.amirrezasalehi.ir/](https://insta.amirrezasalehi.ir/)
 
-## جدید در v1.4.0 — برند ARST
+## جدید در v1.5.0 — ویرایش کانال‌ها + داشبورد بهتر
+
+- **ویرایش کانال** در صفحهٔ کانال‌ها: عنوان/هندل/external_id/bridge_url قابل ویرایش — توکن ذخیره‌شده هرگز نمایش داده نمی‌شود و فیلد خالی یعنی «بدون تغییر».
+- **خلاصهٔ امروز** روی داشبورد (منتشرشدهٔ امروز · صف زمان‌بندی · پیام خوانده‌نشده · ریچ آخرین روز) + دکمهٔ به‌روزرسانی دستی.
+- **اسپارک‌لاین ۱۴ نقطه‌ای** در KPI های دنبال‌کننده/ریچ/تعامل + کارت onboarding وقتی هنوز کانالی متصل نشده است.
+
+<details><summary>اگر از v1.4.0 به بالا می‌آی…</summary>
 
 - **ARST — کاری از امیررضا صالحی**: لوگوی هندسی جدید، اسپلش بوت متحرک (halo + progress shimmer)، aurora پس‌زمینه، accent system با ۶ رنگ قابل انتخاب (Profile → رنگ اصلی)، quick actions در داشبورد، کارت «دربارهٔ ARST» در تنظیمات.
 - **مرکز اتصال** در صفحهٔ کانال‌ها: ۱۰ پلتفرم (۶ رسمی: تلگرام/واتساپ/اینستاگرام/فیسبوک/دیسکورد/اسلاک + ۴ ایرانی از طریق bridge) با راهنمای فارسی/انگلیسی مرحله‌به‌مرحله داخل اپ — [docs/CONNECTORS.md](docs/CONNECTORS.md).
 - **پیش‌نمایش اینستاگرام** (`#instagram`): نمای پروفایل Business با داده‌های محلی، grid پست‌ها، KPI و تست اتصال.
 - **ارسال پیام آزمایشی** واقعی برای هر کانال رسمی (`POST /api/accounts/{id}/send-test`).
+
+</details>
 
 ## قابلیت‌ها
 

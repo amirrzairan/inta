@@ -97,7 +97,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="ARST API", version="1.4.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="1.5.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [

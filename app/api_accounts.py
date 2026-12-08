@@ -43,7 +43,8 @@ def list_accounts(claims: dict = Depends(current_claims)):
                 "id": a.id, "platform": a.platform, "mode": a.mode, "title": a.title,
                 "handle": a.handle, "external_id": a.external_id, "status": a.status,
                 "followers": a.followers, "created_at": a.created_at.isoformat(),
-                "meta": a.meta,
+                "meta": a.meta, "bridge_url": a.bridge_url,
+                "has_access_token": bool(a.access_token), "has_bridge_token": bool(a.bridge_token),
             }
             for a in accounts
         ]
@@ -81,7 +82,8 @@ async def create_account(request: Request, claims: dict = Depends(current_claims
             "id": account.id, "platform": account.platform, "mode": account.mode, "title": account.title,
             "handle": account.handle, "external_id": account.external_id, "status": account.status,
             "followers": account.followers, "created_at": account.created_at.isoformat(),
-            "meta": account.meta,
+            "meta": account.meta, "bridge_url": account.bridge_url,
+            "has_access_token": bool(account.access_token), "has_bridge_token": bool(account.bridge_token),
         }
     finally:
         db.close()
@@ -96,24 +98,29 @@ async def update_account(account_id: int, request: Request, claims: dict = Depen
         if not account:
             raise HTTPException(status_code=404, detail="Account not found")
         if "title" in data:
-            account.title = data["title"]
+            account.title = (data["title"] or "").strip() or account.title
         if "handle" in data:
-            account.handle = data["handle"]
-        if "access_token" in data:
-            account.access_token = encrypt(data["access_token"])
+            account.handle = data["handle"].strip()
+        if "external_id" in data:
+            account.external_id = data["external_id"].strip()
+        # Blank credential fields mean "keep the stored one" — never wipe a
+        # saved token just because the edit form left the field empty.
+        if data.get("access_token"):
+            account.access_token = encrypt(data["access_token"].strip())
         if "bridge_url" in data:
-            account.bridge_url = data["bridge_url"]
-        if "bridge_token" in data:
-            account.bridge_token = encrypt(data["bridge_token"])
-        if "meta" in data:
-            account.meta = data["meta"]
+            account.bridge_url = data["bridge_url"].strip()
+        if data.get("bridge_token"):
+            account.bridge_token = encrypt(data["bridge_token"].strip())
+        if "meta" in data and isinstance(data["meta"], dict):
+            account.meta = {**(account.meta or {}), **data["meta"]}
         db.commit()
         log_activity(db, claims["email"], "account.update", f"{account.platform} {account.title}", "success")
         return {
             "id": account.id, "platform": account.platform, "mode": account.mode, "title": account.title,
             "handle": account.handle, "external_id": account.external_id, "status": account.status,
             "followers": account.followers, "created_at": account.created_at.isoformat(),
-            "meta": account.meta,
+            "meta": account.meta, "bridge_url": account.bridge_url,
+            "has_access_token": bool(account.access_token), "has_bridge_token": bool(account.bridge_token),
         }
     finally:
         db.close()
