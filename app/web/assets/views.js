@@ -1,97 +1,318 @@
-/* Views: 10 pages + modals + invite page. No routing logic here — see app.js. */
+/* Views: 12 pages. Router lives in app.js. All data from the live API. */
 'use strict';
 
-/* ---------------- Dashboard ---------------- */
+const PLATFORM_META = {
+  instagram: { color: '#e1306c', label: 'Instagram' },
+  telegram: { color: '#229ed9', label: 'Telegram' },
+  whatsapp: { color: '#25d366', label: 'WhatsApp' }
+};
+const STATUS_PILL = { connected: 'ok', ok: 'ok', active: 'ok', disconnected: 'bad', failed: 'bad', error: 'bad', pending: 'warn', scheduled: 'warn', draft: 'neutral', published: 'ok', open: 'warn', closed: 'neutral' };
+
+function platformPill(p) {
+  const meta = PLATFORM_META[p] || { color: '#64748b', label: p || '?' };
+  return `<span class="platform-pill"><span class="platform-dot" style="background:${meta.color}"></span>${esc(meta.label)}</span>`;
+}
+function statusPill(s) {
+  const cls = STATUS_PILL[(s || '').toLowerCase()] || 'neutral';
+  return `<span class="status-pill ${cls}">${esc(s || '—')}</span>`;
+}
+function avatarHtml(name, color, size = 40) {
+  const initial = esc((name || '?').trim().charAt(0).toUpperCase() || '?');
+  return `<span class="avatar" style="background:${esc(color || '#4f46e5')};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${initial}</span>`;
+}
+function emptyState(iconName, text) {
+  return `<div class="empty-state">${icon(iconName, 40)}<p>${esc(text)}</p></div>`;
+}
+function skeletonRows(cols, rows = 5) {
+  return Array.from({ length: rows }, () => `<tr>${'<td><span class="skeleton-line"></span></td>'.repeat(cols)}</tr>`).join('');
+}
+
+/* ================================================================== */
+/* Dashboard                                                           */
+/* ================================================================== */
 function viewDashboard() {
   return `
-    <div class="kpi-grid" id="kpi-grid">${'<div class="kpi skeleton"></div>'.repeat(4)}</div>
-    <div class="grid-2">
-      <div class="card"><div class="card-header"><h3>${esc(t('analytics'))}</h3></div><div id="dash-chart">${esc(t('loading'))}</div></div>
-      <div class="card"><div class="card-header"><h3>${esc(t('activity'))}</h3></div><div class="activity-list" id="dash-activity">${esc(t('loading'))}</div></div>
+    <div class="kpi-grid" id="kpi-grid">${'<div class="kpi-card skeleton"></div>'.repeat(4)}</div>
+    <div class="dash-grid">
+      <div class="card">
+        <div class="card-header"><div class="card-title">${icon('analytics', 16)}<h3>${esc(t('reach_trend'))}</h3></div><a class="card-link" href="#analytics">${esc(t('analytics'))} ${icon('chevron_left', 14)}</a></div>
+        <div class="chart-big" id="dash-chart">${esc(t('loading'))}</div>
+        <div class="chart-foot" id="dash-chart-foot"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">${icon('accounts', 16)}<h3>${esc(t('channels_health'))}</h3></div><a class="card-link" href="#accounts">${esc(t('accounts'))} ${icon('chevron_left', 14)}</a></div>
+        <div class="health-list" id="dash-accounts">${esc(t('loading'))}</div>
+      </div>
+    </div>
+    <div class="dash-grid">
+      <div class="card">
+        <div class="card-header"><div class="card-title">${icon('activity', 16)}<h3>${esc(t('activity'))}</h3></div></div>
+        <div class="activity-list" id="dash-activity">${esc(t('loading'))}</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">${icon('studio', 16)}<h3>${esc(t('recent_posts'))}</h3></div><a class="card-link" href="#studio">${esc(t('studio'))} ${icon('chevron_left', 14)}</a></div>
+        <div class="table-wrap"><table class="table table-dense" id="dash-posts"><thead><tr><th>${esc(t('title'))}</th><th>${esc(t('status'))}</th><th>${esc(t('day'))}</th></tr></thead><tbody>${skeletonRows(3, 4)}</tbody></table></div>
+      </div>
     </div>`;
 }
 
 async function loadDashboard() {
-  try {
-    const [overview, activity, analytics] = await Promise.all([
-      api('/auth/overview'),
-      api('/auth/activity'),
-      api('/analytics')
-    ]);
-    const kpis = [
-      { label: t('kpi_followers'), value: compact(overview.followers), sub: `${nf(overview.accounts)} ${t('accounts')}` },
-      { label: t('kpi_messages'), value: nf(overview.unread_messages), sub: `${nf(overview.open_conversations)} open` },
-      { label: t('kpi_reach'), value: compact(overview.reach_30d), sub: '30d' },
-      { label: t('users'), value: nf(overview.users), sub: overview.role }
+  const [overviewR, activityR, analyticsR, postsR, accountsR] = await Promise.allSettled([
+    api('/auth/overview'), api('/auth/activity'), api('/analytics'), api('/posts'), api('/accounts')
+  ]);
+  const overview = overviewR.status === 'fulfilled' ? overviewR.value : null;
+  const activity = activityR.status === 'fulfilled' ? activityR.value : [];
+  const analytics = analyticsR.status === 'fulfilled' ? analyticsR.value : { metrics: [], accounts: [] };
+  const posts = postsR.status === 'fulfilled' ? postsR.value : [];
+  const accounts = accountsR.status === 'fulfilled' ? accountsR.value : [];
+
+  const metrics = (analytics.metrics || []).slice().reverse();
+  const reachSeries = metrics.map(m => m.reach || 0);
+  const engSeries = metrics.map(m => m.engagement || 0);
+  const last7 = reachSeries.slice(-7).reduce((a, b) => a + b, 0);
+  const prev7 = reachSeries.slice(-14, -7).reduce((a, b) => a + b, 0);
+  const engLast7 = engSeries.slice(-7).reduce((a, b) => a + b, 0);
+  const engPrev7 = engSeries.slice(-14, -7).reduce((a, b) => a + b, 0);
+  const followersDelta = metrics.length > 1 ? metrics[metrics.length - 1].followers - metrics[0].followers : null;
+
+  const kpiEl = document.getElementById('kpi-grid');
+  if (kpiEl && overview) {
+    const cards = [
+      { icon: 'team', tone: 'indigo', label: t('kpi_followers'), value: compact(overview.followers), sub: `${nf(overview.accounts)} ${t('accounts')}`, delta: followersDelta, deltaRaw: followersDelta },
+      { icon: 'trending_up', tone: 'green', label: t('kpi_reach'), value: compact(overview.reach_30d), sub: '30d', delta: pctDelta(last7, prev7) },
+      { icon: 'spark', tone: 'amber', label: t('kpi_engagement'), value: compact(engLast7), sub: NX.lang === 'fa' ? '۷ روز اخیر' : 'last 7d', delta: pctDelta(engLast7, engPrev7) },
+      { icon: 'message', tone: 'rose', label: t('kpi_messages'), value: nf(overview.unread_messages), sub: `${nf(overview.open_conversations)} ${t('open')}` }
     ];
-    document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
-      <div class="kpi"><div class="kpi-value">${k.value}</div><div class="kpi-label">${esc(k.label)}</div><div class="kpi-sub">${esc(k.sub)}</div></div>`).join('');
+    kpiEl.innerHTML = cards.map(k => `
+      <div class="kpi-card tone-${k.tone}">
+        <div class="kpi-top"><span class="kpi-icon">${icon(k.icon, 18)}</span>${k.delta !== undefined ? deltaHtml(typeof k.delta === 'number' ? k.delta : null) : ''}</div>
+        <div class="kpi-value">${esc(k.value)}</div>
+        <div class="kpi-label">${esc(k.label)}</div>
+        <div class="kpi-sub">${esc(k.sub)}</div>
+      </div>`).join('');
+  } else if (kpiEl) {
+    kpiEl.innerHTML = `<div class="card danger-card">${esc(t('error'))}</div>`;
+  }
 
-    const reachSeries = (analytics.metrics || []).slice().reverse().map(m => m.reach || 0);
-    const reachTotal = reachSeries.reduce((a, b) => a + b, 0);
-    document.getElementById('dash-chart').innerHTML = `
-      <div class="chart-big">${areaChart(reachSeries, 560, 140)}</div>
-      <div class="chart-foot"><span>${compact(reachTotal)} reach</span>${sparkline(reachSeries, 140, 40)}</div>`;
+  const chartEl = document.getElementById('dash-chart');
+  if (chartEl) {
+    chartEl.innerHTML = areaChart(reachSeries.length ? reachSeries : [0, 0], 640, 168);
+    const foot = document.getElementById('dash-chart-foot');
+    if (foot) foot.innerHTML = `<span class="muted">${esc(t('reach'))}: <strong>${esc(compact(reachSeries.reduce((a, b) => a + b, 0)))}</strong></span>${sparkline(reachSeries, 150, 40)}`;
+  }
 
-    document.getElementById('dash-activity').innerHTML = (activity.slice(0, 12).map(l => `
+  const accEl = document.getElementById('dash-accounts');
+  if (accEl) {
+    accEl.innerHTML = accounts.map(a => `
+      <div class="health-item">${platformPill(a.platform)}
+        <div class="health-meta"><div class="health-name">${esc(a.title)}</div><div class="health-handle">${esc(a.handle || '—')} · ${esc(compact(a.followers))} ${esc(t('followers'))}</div></div>
+        ${statusPill(a.status)}
+      </div>`).join('') || `<p class="muted">${esc(t('no_data'))}</p>`;
+  }
+
+  const actEl = document.getElementById('dash-activity');
+  if (actEl) {
+    actEl.innerHTML = (Array.isArray(activity) ? activity : []).slice(0, 12).map(l => `
       <div class="activity-item"><span class="dot dot-${esc(l.level)}"></span>
-        <div><div class="activity-action">${esc(l.action)}</div><div class="activity-detail">${esc(l.detail)}</div></div>
+        <div class="activity-body"><div class="activity-action">${esc(l.action)}</div><div class="activity-detail">${esc(l.detail)}</div></div>
         <time>${esc(relTime(l.created_at))}</time>
-      </div>`).join('')) || `<p class="muted">${esc(t('no_data'))}</p>`;
-  } catch (err) {
-    document.getElementById('kpi-grid').innerHTML = `<div class="card danger">${esc(t('error'))}: ${esc(err.message)}</div>`;
+      </div>`).join('') || `<p class="muted">${esc(t('no_activity'))}</p>`;
+  }
+
+  const postsBody = document.querySelector('#dash-posts tbody');
+  if (postsBody) {
+    postsBody.innerHTML = posts.slice(0, 6).map(p => `
+      <tr><td class="cell-title">${esc(p.title || '(بدون عنوان)')}</td><td>${statusPill(p.status)}</td><td class="num">${esc(fmtDate(p.scheduled_at || p.published_at || p.created_at))}</td></tr>`).join('')
+      || `<tr><td colspan="3" class="muted">${esc(t('no_data'))}</td></tr>`;
   }
 }
 
-/* ---------------- Inbox ---------------- */
+/* ================================================================== */
+/* Hub — command center                                                */
+/* ================================================================== */
+function viewHub() {
+  return `
+    <div class="hub-hero">
+      <div class="hub-hero-text">
+        <h2>${esc(t('hub'))}</h2>
+        <p>${esc(t('hub_subtitle'))}</p>
+      </div>
+      <div class="hub-hero-actions">
+        <button class="btn btn-primary" onclick="navigate('#studio')">${icon('plus', 16)} ${esc(t('publish_now'))}</button>
+        <button class="btn btn-secondary" onclick="navigate('#inbox')">${icon('message', 16)} ${esc(t('inbox'))}</button>
+      </div>
+    </div>
+    <div class="hub-section">${esc(t('operations'))}</div>
+    <div class="hub-grid" id="hub-ops">${'<div class="hub-card skeleton"></div>'.repeat(3)}</div>
+    <div class="hub-section">${esc(t('content'))}</div>
+    <div class="hub-grid" id="hub-content">${'<div class="hub-card skeleton"></div>'.repeat(2)}</div>
+    <div class="hub-section">${esc(t('system'))}</div>
+    <div class="hub-grid" id="hub-system">${'<div class="hub-card skeleton"></div>'.repeat(2)}</div>`;
+}
+
+function hubCard({ iconName, tone, title, desc, metric, hash }) {
+  return `<button class="hub-card" onclick="navigate('${esc(hash)}')">
+    <span class="hub-icon tone-${tone}">${icon(iconName, 22)}</span>
+    <span class="hub-body"><span class="hub-title">${esc(title)}</span><span class="hub-desc">${esc(desc)}</span></span>
+    <span class="hub-metric">${esc(String(metric ?? '—'))}</span>
+  </button>`;
+}
+
+async function loadHub() {
+  const [overviewR, accountsR, automationsR, calendarR, postsR] = await Promise.allSettled([
+    api('/auth/overview'), api('/accounts'), api('/automations'), api('/calendar'), api('/posts')
+  ]);
+  const overview = overviewR.status === 'fulfilled' ? overviewR.value : {};
+  const accounts = accountsR.status === 'fulfilled' ? accountsR.value : [];
+  const rules = automationsR.status === 'fulfilled' ? automationsR.value : [];
+  const calendar = calendarR.status === 'fulfilled' ? calendarR.value : [];
+
+  const connected = accounts.filter(a => a.status === 'connected').length;
+  const totalHits = rules.reduce((a, r) => a + (r.hits || 0), 0);
+  const upcoming = calendar.filter(c => c.status === 'scheduled').length;
+
+  const ops = [
+    { iconName: 'message', tone: 'indigo', title: t('inbox'), desc: NX.lang === 'fa' ? 'گفتگوهای خوانده‌نشده' : 'Unread conversations', metric: nf(overview.unread_messages ?? 0), hash: '#inbox' },
+    { iconName: 'accounts', tone: 'green', title: t('accounts'), desc: NX.lang === 'fa' ? 'کانال‌های متصل' : 'Connected channels', metric: `${connected}/${accounts.length}`, hash: '#accounts' },
+    { iconName: 'team', tone: 'amber', title: t('team'), desc: NX.lang === 'fa' ? 'اعضای فعال تیم' : 'Active team members', metric: nf(overview.users ?? 0), hash: '#team' }
+  ];
+  const content = [
+    { iconName: 'schedule', tone: 'indigo', title: t('schedule'), desc: NX.lang === 'fa' ? 'پست‌های زمان‌بندی‌شده' : 'Scheduled posts', metric: nf(upcoming), hash: '#schedule' },
+    { iconName: 'automations', tone: 'green', title: t('automations'), desc: NX.lang === 'fa' ? 'مجموع اجرای قوانین' : 'Total rule hits', metric: nf(totalHits), hash: '#automations' }
+  ];
+  const system = [
+    { iconName: 'shield', tone: 'green', title: t('api_status'), desc: NX.lang === 'fa' ? 'سلامت سرویس و دیتابیس' : 'Service and database health', metric: t('operational'), hash: '#settings' },
+    { iconName: 'settings', tone: 'amber', title: t('settings'), desc: NX.lang === 'fa' ? 'هوش مصنوعی، کلیدها و ذخیره‌سازی' : 'AI, keys and storage', metric: `v${APP_VERSION}`, hash: '#settings' }
+  ];
+  const set = (id, items) => { const el = document.getElementById(id); if (el) el.innerHTML = items.map(hubCard).join(''); };
+  set('hub-ops', ops); set('hub-content', content); set('hub-system', system);
+}
+
+/* ================================================================== */
+/* Inbox — 3-pane                                                      */
+/* ================================================================== */
 function viewInbox() {
   return `
     <div class="inbox-wrap">
-      <aside class="inbox-list" id="conv-list">${esc(t('loading'))}</aside>
-      <section class="inbox-detail">
-        <div class="inbox-detail-head"><h3 id="conv-title">—</h3><span class="badge" id="conv-status"></span></div>
-        <div class="chat-messages" id="chat-messages"><p class="muted center">${esc(t('select_conversation') || '...')}</p></div>
+      <aside class="inbox-pane inbox-list-pane">
+        <div class="inbox-tools">
+          <div class="inbox-search">${icon('search', 15)}<input id="conv-search" type="text" placeholder="${esc(t('search'))}…" autocomplete="off"></div>
+          <div class="filter-chips" id="conv-filters">
+            <button class="chip active" data-filter="all">${esc(t('all'))}</button>
+            <button class="chip" data-filter="unread">${esc(t('unread'))}</button>
+            <button class="chip" data-filter="open">${esc(t('open'))}</button>
+            <button class="chip" data-filter="pending">${esc(t('pending'))}</button>
+            <button class="chip" data-filter="closed">${esc(t('closed'))}</button>
+          </div>
+        </div>
+        <div class="conv-list" id="conv-list"><div class="list-loading">${esc(t('loading'))}</div></div>
+      </aside>
+      <section class="inbox-pane inbox-chat-pane">
+        <div class="chat-head" id="chat-head">
+          <div class="chat-head-meta"><span class="chat-title" id="conv-title">—</span><span id="conv-status"></span></div>
+          <div class="chat-head-actions" id="conv-status-actions"></div>
+        </div>
+        <div class="chat-messages" id="chat-messages"><div class="empty-state">${icon('message', 40)}<p>${esc(t('select_conversation'))}</p></div></div>
         <form class="reply-bar" id="reply-form">
-          <input type="text" id="reply-input" placeholder="${esc(t('reply'))}" autocomplete="off">
-          <button type="submit" class="btn btn-primary">${esc(t('send'))}</button>
+          <input type="text" id="reply-input" placeholder="${esc(t('reply'))}" autocomplete="off" maxlength="4000">
+          <button type="submit" class="btn btn-primary">${icon('send', 16)} ${esc(t('send'))}</button>
         </form>
       </section>
+      <aside class="inbox-pane inbox-contact-pane" id="contact-pane">
+        <div class="contact-empty">${icon('profile', 40)}<p class="muted">${esc(t('contact_info'))}</p></div>
+      </aside>
     </div>`;
 }
+
+window._inboxFilter = 'all';
+window._inboxQuery = '';
+window._allConversations = [];
 
 async function loadConversations() {
   const listEl = document.getElementById('conv-list');
   if (!listEl) return;
   try {
     const data = await api('/inbox/conversations');
-    if (!data.length) { listEl.innerHTML = `<p class="muted center">${esc(t('no_data'))}</p>`; return; }
-    listEl.innerHTML = data.map(c => `
-      <button class="conv-item ${c.unread > 0 ? 'unread' : ''}" onclick="openConversation(${c.id})">
-        <span class="avatar" style="background:${c.platform === 'instagram' ? '#e1306c' : c.platform === 'telegram' ? '#229ed9' : '#25d366'}">${esc((c.contact.name || c.contact.username || '?').trim().charAt(0).toUpperCase())}</span>
-        <span class="conv-meta"><span class="conv-name">${esc(c.contact.name || c.contact.username || '?')}</span>
-          <span class="conv-snippet">${esc(c.last_snippet || '')}</span></span>
-        ${c.unread > 0 ? `<span class="unread-badge">${nf(c.unread)}</span>` : ''}
-      </button>`).join('');
-    if (!window.currentConvId && data[0]) openConversation(data[0].id);
-  } catch (err) { listEl.innerHTML = `<p class="muted center">${esc(err.message)}</p>`; }
+    window._allConversations = data || [];
+    renderConversationList();
+    if (!window.currentConvId && window._allConversations[0]) openConversation(window._allConversations[0].id);
+  } catch (err) {
+    listEl.innerHTML = `<p class="list-error">${esc(err.message)}</p>`;
+  }
+}
+
+function renderConversationList() {
+  const listEl = document.getElementById('conv-list');
+  if (!listEl) return;
+  const q = (window._inboxQuery || '').trim().toLowerCase();
+  const filter = window._inboxFilter || 'all';
+  const items = (window._allConversations || []).filter(c => {
+    if (filter === 'unread' && !(c.unread > 0)) return false;
+    if (filter !== 'all' && filter !== 'unread' && c.status !== filter) return false;
+    if (q) {
+      const hay = `${c.contact?.name || ''} ${c.contact?.username || ''} ${c.last_snippet || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  listEl.innerHTML = items.map(c => `
+    <button class="conv-item ${c.unread > 0 ? 'unread' : ''} ${window.currentConvId === c.id ? 'active' : ''}" onclick="openConversation(${c.id})">
+      ${avatarHtml(c.contact?.name || c.contact?.username, PLATFORM_META[c.account?.platform]?.color || '#4f46e5', 38)}
+      <span class="conv-meta"><span class="conv-name-row"><span class="conv-name">${esc(c.contact?.name || c.contact?.username || '?')}</span><time>${esc(relTime(c.last_message_at))}</time></span>
+        <span class="conv-snippet">${esc(c.last_snippet || '')}</span></span>
+      ${c.unread > 0 ? `<span class="unread-badge">${nf(c.unread)}</span>` : ''}
+    </button>`).join('') || `<div class="empty-state small">${icon('inbox', 32)}<p>${esc(t('no_data'))}</p></div>`;
 }
 
 async function openConversation(id) {
   window.currentConvId = id;
+  renderConversationList();
   try {
     const data = await api(`/inbox/conversations/${id}`);
-    document.getElementById('conv-title').textContent = data.contact.name || data.contact.username || '—';
-    const badge = document.getElementById('conv-status');
-    if (badge) badge.textContent = data.status;
-    document.getElementById('chat-messages').innerHTML = data.messages.map(m => `
-      <div class="message ${m.direction}">
+    const contact = data.contact || {};
+    document.getElementById('conv-title').textContent = contact.name || contact.username || '—';
+    const statusEl = document.getElementById('conv-status');
+    if (statusEl) statusEl.innerHTML = statusPill(data.status);
+    const actionsEl = document.getElementById('conv-status-actions');
+    if (actionsEl) {
+      actionsEl.innerHTML = `
+        <button class="btn btn-secondary btn-sm" onclick="setConversationStatus(${id}, 'open')">${esc(t('mark_open'))}</button>
+        <button class="btn btn-secondary btn-sm" onclick="setConversationStatus(${id}, 'pending')">${esc(t('mark_pending'))}</button>
+        <button class="btn btn-secondary btn-sm" onclick="setConversationStatus(${id}, 'closed')">${esc(t('mark_closed'))}</button>`;
+    }
+    const box = document.getElementById('chat-messages');
+    box.innerHTML = (data.messages || []).map(m => `
+      <div class="message ${m.direction === 'out' ? 'out' : 'in'}">
         <div class="message-author">${esc(m.author)} · ${esc(relTime(m.created_at))}</div>
         <div class="message-body">${esc(m.body)}</div>
-      </div>`).join('');
-    const box = document.getElementById('chat-messages');
+      </div>`).join('') || `<p class="muted center">${esc(t('no_data'))}</p>`;
     box.scrollTop = box.scrollHeight;
-    loadConversations._skip = true;
+    const pane = document.getElementById('contact-pane');
+    if (pane) {
+      pane.innerHTML = `
+        <div class="contact-head">${avatarHtml(contact.name, PLATFORM_META[data.account?.platform]?.color || '#4f46e5', 64)}
+          <div class="contact-name">${esc(contact.name || '—')}</div>
+          <div class="contact-handle">${ICONS.at ? icon('at', 13) : ''} @${esc(contact.username || '—')}</div>
+          ${data.account ? platformPill(data.account.platform) : ''}
+        </div>
+        <div class="contact-stats">
+          <div class="contact-stat"><span class="contact-stat-value">${nf((data.messages || []).length)}</span><span class="contact-stat-label">${esc(t('messages_count'))}</span></div>
+          <div class="contact-stat"><span class="contact-stat-value">${esc(t(data.status === 'closed' ? 'closed' : data.status === 'pending' ? 'pending' : 'open'))}</span><span class="contact-stat-label">${esc(t('status'))}</span></div>
+        </div>
+        <div class="contact-section-title">${esc(t('account'))}</div>
+        <div class="contact-account">${esc(data.account?.title || '—')}</div>`;
+    }
     loadConversations();
+  } catch (err) {
+    toast(err.message, 'danger');
+  }
+}
+
+async function setConversationStatus(id, status) {
+  try {
+    await api(`/inbox/conversations/${id}/status`, { method: 'POST', body: { status } });
+    toast(t('success'));
+    openConversation(id);
   } catch (err) { toast(err.message, 'danger'); }
 }
 
@@ -103,42 +324,63 @@ async function sendReplyFromForm(e) {
   input.value = '';
   try {
     const res = await api(`/inbox/conversations/${window.currentConvId}/reply`, { method: 'POST', body: { body } });
-    toast(res.ok ? t('success') : `${res.detail}`, res.ok ? 'success' : 'warning');
+    toast(res.ok ? t('success') : String(res.detail || t('failed')), res.ok ? 'success' : 'warning');
     openConversation(window.currentConvId);
   } catch (err) { toast(err.message, 'danger'); }
 }
 
-/* ---------------- Accounts ---------------- */
+/* ================================================================== */
+/* Accounts                                                            */
+/* ================================================================== */
 function viewAccounts() {
   return `
+    <div class="kpi-grid kpi-4" id="accounts-kpis">${'<div class="kpi-card skeleton"></div>'.repeat(4)}</div>
     <div class="card">
-      <div class="card-header"><h3>${esc(t('accounts'))}</h3><button class="btn btn-primary" onclick="openAccountModal()">+ ${esc(t('accounts'))}</button></div>
-      <div class="table-wrap"><table class="table" id="accounts-table"><thead><tr><th>${esc(t('platform'))}</th><th>${esc(t('title'))}</th><th>${esc(t('handle'))}</th><th>${esc(t('status'))}</th><th></th></tr></thead><tbody><tr><td colspan="5">${esc(t('loading'))}</td></tr></tbody></table></div>
+      <div class="card-header"><div class="card-title">${icon('accounts', 16)}<h3>${esc(t('accounts'))}</h3></div><button class="btn btn-primary" onclick="openAccountModal()">${icon('plus', 16)} ${esc(t('accounts'))}</button></div>
+      <div class="table-wrap"><table class="table" id="accounts-table"><thead><tr><th>${esc(t('platform'))}</th><th>${esc(t('title'))}</th><th>${esc(t('handle'))}</th><th>${esc(t('status'))}</th><th class="num">${esc(t('followers'))}</th><th>${esc(t('actions'))}</th></tr></thead><tbody>${skeletonRows(6, 4)}</tbody></table></div>
     </div>`;
 }
 
 async function loadAccounts() {
+  const kpisEl = document.getElementById('accounts-kpis');
   const tbody = document.querySelector('#accounts-table tbody');
-  if (!tbody) return;
   try {
     const data = await api('/accounts');
-    tbody.innerHTML = data.map(a => `
-      <tr><td><span class="pill pill-${esc(a.platform)}">${esc(a.platform)}</span></td><td>${esc(a.title)}</td><td>${esc(a.handle)}</td>
-        <td><span class="status ${a.status === 'connected' ? 'ok' : 'bad'}">${esc(a.status)}</span></td>
-        <td class="row-actions"><button class="btn btn-ghost btn-sm" onclick="testAccount(${a.id})">${esc(t('test'))}</button>
-        <button class="btn btn-ghost btn-sm danger-text" onclick="deleteAccount(${a.id})">${esc(t('cancel'))}</button></td></tr>`).join('') || `<tr><td colspan="5">${esc(t('no_data'))}</td></tr>`;
-  } catch (err) { tbody.innerHTML = `<tr><td colspan="5">${esc(err.message)}</td></tr>`; }
+    const connected = data.filter(a => a.status === 'connected').length;
+    const totalFollowers = data.reduce((a, b) => a + (b.followers || 0), 0);
+    if (kpisEl) {
+      const cards = [
+        { label: NX.lang === 'fa' ? 'کل کانال‌ها' : 'Total channels', value: nf(data.length), icon: 'accounts', tone: 'indigo' },
+        { label: t('connected'), value: nf(connected), icon: 'check_circle', tone: 'green' },
+        { label: NX.lang === 'fa' ? 'نیازمند توجه' : 'Needs attention', value: nf(data.length - connected), icon: 'alert', tone: 'amber' },
+        { label: t('kpi_followers'), value: compact(totalFollowers), icon: 'team', tone: 'rose' }
+      ];
+      kpisEl.innerHTML = cards.map(k => `<div class="kpi-card tone-${k.tone}"><div class="kpi-top"><span class="kpi-icon">${icon(k.icon, 18)}</span></div><div class="kpi-value">${esc(k.value)}</div><div class="kpi-label">${esc(k.label)}</div></div>`).join('');
+    }
+    if (tbody) {
+      tbody.innerHTML = data.map(a => `
+        <tr><td>${platformPill(a.platform)}</td><td class="cell-title">${esc(a.title)}</td><td class="mono">${esc(a.handle || '—')}</td><td>${statusPill(a.status)}</td><td class="num">${esc(compact(a.followers))}</td>
+          <td class="row-actions"><button class="btn btn-secondary btn-sm" onclick="testAccount(${a.id})">${esc(t('test'))}</button>
+          <button class="btn btn-ghost btn-sm danger-text" onclick="deleteAccount(${a.id})" aria-label="${esc(t('remove'))}">${icon('trash', 15)}</button></td></tr>`).join('')
+        || `<tr><td colspan="6" class="muted">${esc(t('no_data'))}</td></tr>`;
+    }
+  } catch (err) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">${esc(err.message)}</td></tr>`;
+  }
 }
 
 function openAccountModal() {
   modal(t('accounts'), `
     <form id="account-form" class="form-grid">
+      <div class="form-section wide">${NX.lang === 'fa' ? 'پلتفرم و حالت اتصال' : 'Platform & mode'}</div>
       <label>Platform<select id="acc-platform" required><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option></select></label>
       <label>Mode<select id="acc-mode"><option value="official">Official API</option><option value="bridge">Bridge</option></select></label>
+      <div class="form-section wide">${NX.lang === 'fa' ? 'مشخصات کانال' : 'Channel details'}</div>
       <label>${esc(t('title'))}<input id="acc-title" required></label>
       <label>${esc(t('handle'))}<input id="acc-handle" placeholder="@handle"></label>
-      <label>External ID<input id="acc-ext" placeholder="ig_user_id / chat_id / phone_number_id"></label>
-      <label>Access Token<input id="acc-token" type="password" autocomplete="off" placeholder="${NX.lang === 'fa' ? 'رمزگشایی و ذخیره می‌شود' : 'stored encrypted'}"></label>
+      <label class="wide">External ID<input id="acc-ext" placeholder="ig_user_id / chat_id / phone_number_id"></label>
+      <div class="form-section wide">${NX.lang === 'fa' ? 'اعتبارنامه‌ها (رمزنگاری‌شده ذخیره می‌شود)' : 'Credentials (stored encrypted)'}</div>
+      <label class="wide">Access Token<input id="acc-token" type="password" autocomplete="off"></label>
       <label>Bridge URL<input id="acc-bridge-url" placeholder="http://127.0.0.1:9099"></label>
       <label>Bridge Token<input id="acc-bridge-token" type="password" autocomplete="off"></label>
     </form>`, async () => {
@@ -155,45 +397,99 @@ function openAccountModal() {
     };
     try { await api('/accounts', { method: 'POST', body: payload }); toast(t('success')); loadAccounts(); }
     catch (err) { toast(err.message, 'danger'); }
-  }, t('save'));
+  }, t('save'), { wide: true });
 }
 
 async function testAccount(id) {
-  try { const res = await api(`/accounts/${id}/test`, { method: 'POST' }); toast(res.ok ? t('connected') : res.detail, res.ok ? 'success' : 'warning'); loadAccounts(); }
+  try { const res = await api(`/accounts/${id}/test`, { method: 'POST' }); toast(res.ok ? t('connected') : String(res.detail || t('disconnected')), res.ok ? 'success' : 'warning'); loadAccounts(); }
   catch (err) { toast(err.message, 'danger'); }
 }
 
-async function deleteAccount(id) {
-  if (!confirm('Delete this account?')) return;
-  try { await api(`/accounts/${id}`, { method: 'DELETE' }); toast(t('success')); loadAccounts(); } catch (err) { toast(err.message, 'danger'); }
+function deleteAccount(id) {
+  confirmModal(NX.lang === 'fa' ? 'این کانال حذف شود؟ توکن‌های ذخیره‌شده پاک می‌شوند.' : 'Delete this channel? Stored tokens will be removed.', async () => {
+    try { await api(`/accounts/${id}`, { method: 'DELETE' }); toast(t('success')); loadAccounts(); } catch (err) { toast(err.message, 'danger'); }
+  });
 }
 
-/* ---------------- Studio ---------------- */
+/* ================================================================== */
+/* Studio — composer + live preview + queue                            */
+/* ================================================================== */
 function viewStudio() {
   return `
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-header"><h3>${esc(t('studio'))}</h3></div>
-        <input id="post-title" class="input" placeholder="${esc(t('post_title'))}" style="margin-bottom:.6rem">
-        <textarea id="post-body" class="input" rows="6" placeholder="${esc(t('post_body'))}"></textarea>
+    <div class="studio-grid">
+      <div class="card composer-card">
+        <div class="card-header"><div class="card-title">${icon('studio', 16)}<h3>${esc(t('studio'))}</h3></div><span class="char-counter" id="char-counter">0 ${esc(t('character_count'))}</span></div>
+        <input id="post-title" class="input input-lg" placeholder="${esc(t('post_title'))}" maxlength="200">
+        <textarea id="post-body" class="input" rows="9" placeholder="${esc(t('post_body'))}"></textarea>
+        <div class="composer-row">
+          <button class="btn btn-secondary" id="btn-ai-generate" onclick="generatePost()">${icon('spark', 16)} ${esc(t('generate'))}</button>
+          <div class="publish-toggle" role="tablist">
+            <button class="pt-btn active" id="pt-now" onclick="setPublishMode('now')">${esc(t('publish_now'))}</button>
+            <button class="pt-btn" id="pt-later" onclick="setPublishMode('later')">${esc(t('schedule_for'))}</button>
+          </div>
+        </div>
+        <div class="schedule-row hidden" id="schedule-row">
+          <label class="schedule-label">${icon('clock', 15)} ${esc(t('schedule_for'))}<input type="datetime-local" id="post-schedule-at" class="input"></label>
+        </div>
         <div class="btn-row">
-          <button class="btn btn-ghost" onclick="generatePost()">✨ ${esc(t('generate'))}</button>
-          <button class="btn btn-primary" onclick="createPost('publish')">${esc(t('publish'))}</button>
-          <button class="btn btn-ghost" onclick="createPost('schedule')">${esc(t('schedule_btn'))}</button>
+          <button class="btn btn-primary" id="btn-publish" onclick="createPost('publish')">${icon('send', 16)} ${esc(t('publish'))}</button>
+          <button class="btn btn-secondary" id="btn-schedule" onclick="createPost('schedule')">${icon('schedule', 16)} ${esc(t('schedule_btn'))}</button>
         </div>
       </div>
-      <div class="card">
-        <div class="card-header"><h3>${esc(t('schedule'))}</h3></div>
-        <div id="calendar-list" class="calendar-list">${esc(t('loading'))}</div>
+      <div class="studio-side">
+        <div class="card preview-card">
+          <div class="card-header"><div class="card-title">${icon('profile', 16)}<h3>${esc(t('live_preview'))}</h3></div></div>
+          <div class="preview-phone">
+            <div class="preview-head"><span class="avatar" style="background:#4f46e5;width:34px;height:34px;font-size:15px">N</span><div><div class="preview-name">insta.amirrezasalehi.ir</div><div class="preview-handle">Nexa · ${esc(t('production'))}</div></div></div>
+            <div class="preview-body" id="preview-body"><span class="muted">${esc(t('post_body'))}</span></div>
+            <div class="preview-foot"><span>${icon('message', 14)} 0</span><span>${icon('analytics', 14)}</span><span>${icon('send', 14)}</span></div>
+          </div>
+        </div>
+        <div class="card queue-card">
+          <div class="card-header"><div class="card-title">${icon('schedule', 16)}<h3>${esc(t('queue'))}</h3></div><a class="card-link" href="#schedule">${esc(t('schedule'))} ${icon('chevron_left', 14)}</a></div>
+          <div class="queue-list" id="studio-queue">${esc(t('loading'))}</div>
+        </div>
       </div>
     </div>`;
 }
 
+window._publishMode = 'now';
+
+function setPublishMode(mode) {
+  window._publishMode = mode;
+  document.getElementById('pt-now')?.classList.toggle('active', mode === 'now');
+  document.getElementById('pt-later')?.classList.toggle('active', mode === 'later');
+  document.getElementById('schedule-row')?.classList.toggle('hidden', mode === 'now');
+}
+
+function bindStudioPreview() {
+  const body = document.getElementById('post-body');
+  const title = document.getElementById('post-title');
+  const counter = document.getElementById('char-counter');
+  const preview = document.getElementById('preview-body');
+  const update = () => {
+    const text = body?.value || '';
+    if (counter) counter.textContent = `${nf(text.length)} ${t('character_count')}`;
+    if (preview) preview.innerHTML = (title?.value ? `<div class="preview-title">${esc(title.value)}</div>` : '') + (text ? `<div class="preview-text">${esc(text)}</div>` : `<span class="muted">${esc(t('post_body'))}</span>`);
+  };
+  body?.addEventListener('input', update);
+  title?.addEventListener('input', update);
+  update();
+}
+
 async function generatePost() {
   const title = document.getElementById('post-title');
-  if (!title.value.trim()) { toast(t('post_title'), 'warning'); return; }
-  try { const res = await api('/studio/generate', { method: 'POST', body: { topic: title.value.trim() } }); document.getElementById('post-body').value = res.body; }
-  catch (err) { toast(err.message, 'danger'); }
+  if (!title?.value.trim()) { toast(t('post_title'), 'warning'); return; }
+  const btn = document.getElementById('btn-ai-generate');
+  btn.disabled = true;
+  try {
+    const res = await api('/studio/generate', { method: 'POST', body: { topic: title.value.trim() } });
+    const body = document.getElementById('post-body');
+    if (body) body.value = res.body || '';
+    body?.dispatchEvent(new Event('input'));
+    toast(t('success'));
+  } catch (err) { toast(err.message, 'danger'); }
+  finally { btn.disabled = false; }
 }
 
 async function createPost(mode) {
@@ -202,8 +498,8 @@ async function createPost(mode) {
   if (!body) { toast(t('post_body'), 'warning'); return; }
   let scheduled_at = null;
   if (mode === 'schedule') {
-    const when = prompt(NX.lang === 'fa' ? 'زمان انتشار (مثال: 2026-12-10T09:00)' : 'Publish at (e.g. 2026-12-10T09:00)', '');
-    if (!when) return;
+    const when = document.getElementById('post-schedule-at')?.value;
+    if (!when) { toast(t('schedule_for'), 'warning'); return; }
     scheduled_at = new Date(when).toISOString();
   }
   try {
@@ -211,160 +507,304 @@ async function createPost(mode) {
     if (mode === 'publish') {
       const res = await api(`/posts/${post.id}/publish`, { method: 'POST' });
       toast(res.ok ? t('success') : t('failed'), res.ok ? 'success' : 'warning');
-    } else toast(t('success'));
-    loadCalendar();
+    } else {
+      toast(t('success'));
+    }
+    document.getElementById('post-title').value = '';
+    document.getElementById('post-body').value = '';
+    document.getElementById('post-body').dispatchEvent(new Event('input'));
+    loadScheduleSidebar();
   } catch (err) { toast(err.message, 'danger'); }
 }
 
-async function loadCalendar() {
-  const el = document.getElementById('calendar-list');
+async function loadScheduleSidebar() {
+  const el = document.getElementById('studio-queue');
   if (!el) return;
   try {
     const data = await api('/calendar');
-    el.innerHTML = data.slice(0, 15).map(p => `
-      <div class="cal-item"><span class="pill pill-${esc(p.status)}">${esc(p.status)}</span>
-        <div><div class="cal-title">${esc(p.title || '(untitled)')}</div><div class="cal-date">${esc(fmtDate(p.scheduled_at || p.published_at))}</div></div>
+    const upcoming = data.filter(p => p.status === 'scheduled').slice(0, 6);
+    el.innerHTML = upcoming.map(p => `
+      <div class="queue-item"><span class="queue-status scheduled"></span>
+        <div class="queue-meta"><div class="queue-title">${esc(p.title || '(untitled)')}</div><div class="queue-date">${esc(fmtDate(p.scheduled_at))}</div></div>
       </div>`).join('') || `<p class="muted">${esc(t('no_data'))}</p>`;
   } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
 }
 
-/* ---------------- Schedule ---------------- */
+/* ================================================================== */
+/* Schedule — month calendar + agenda                                  */
+/* ================================================================== */
+const CAL_WD = { fa: ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'], en: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'] };
+
+function calKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
 function viewSchedule() {
-  return `<div class="card"><div class="card-header"><h3>${esc(t('schedule'))}</h3></div><div id="schedule-list" class="calendar-list">${esc(t('loading'))}</div></div>`;
+  return `
+    <div class="cal-layout">
+      <div class="card cal-card">
+        <div class="card-header cal-toolbar">
+          <button class="icon-btn" onclick="calNav(-1)" aria-label="prev">${icon('chevron_right', 18)}</button>
+          <h3 id="cal-title" class="cal-title"></h3>
+          <button class="icon-btn" onclick="calNav(1)" aria-label="next">${icon('chevron_left', 18)}</button>
+          <button class="btn btn-secondary btn-sm" onclick="calToday()">${esc(t('today'))}</button>
+        </div>
+        <div class="cal-weekdays">${(CAL_WD[NX.lang] || CAL_WD.fa).map(d => `<span>${esc(d)}</span>`).join('')}</div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+      <aside class="card cal-agenda">
+        <div class="card-header"><div class="card-title">${icon('clock', 16)}<h3 id="cal-agenda-title">—</h3></div></div>
+        <div id="cal-agenda-list" class="agenda-list"></div>
+      </aside>
+    </div>`;
 }
 
 async function loadSchedule() {
-  const el = document.getElementById('schedule-list');
-  if (!el) return;
+  const now = new Date();
+  window._cal = window._cal || { y: now.getFullYear(), m: now.getMonth(), selected: calKey(now) };
   try {
     const data = await api('/calendar');
-    el.innerHTML = data.map(p => `
-      <div class="cal-item"><span class="pill pill-${esc(p.status)}">${esc(t(p.status) || p.status)}</span>
-        <div><div class="cal-title">${esc(p.title || '(untitled)')}</div><div class="cal-date">${esc(fmtDate(p.scheduled_at))}</div></div>
-      </div>`).join('') || `<p class="muted">${esc(t('no_data'))}</p>`;
-  } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+    window._calEvents = {};
+    (data || []).forEach(p => {
+      const d = p.scheduled_at ? new Date(p.scheduled_at) : null;
+      if (!d) return;
+      const k = calKey(d);
+      (window._calEvents[k] = window._calEvents[k] || []).push(p);
+    });
+  } catch (err) { window._calEvents = {}; toast(err.message, 'danger'); }
+  calRender();
 }
 
-/* ---------------- Automations ---------------- */
+function calNav(dir) {
+  const c = window._cal;
+  if (!c) return;
+  c.m += dir;
+  if (c.m < 0) { c.m = 11; c.y -= 1; }
+  if (c.m > 11) { c.m = 0; c.y += 1; }
+  calRender();
+}
+
+function calToday() {
+  const now = new Date();
+  window._cal = { y: now.getFullYear(), m: now.getMonth(), selected: calKey(now) };
+  calRender();
+}
+
+function calSelect(key) {
+  window._cal.selected = key;
+  calRender();
+}
+
+function calRender() {
+  const c = window._cal;
+  const grid = document.getElementById('cal-grid');
+  const titleEl = document.getElementById('cal-title');
+  if (!grid || !c) return;
+  const events = window._calEvents || {};
+  titleEl.textContent = new Date(c.y, c.m, 1).toLocaleDateString(NX.lang === 'fa' ? 'fa-IR' : 'en-GB', { month: 'long', year: 'numeric' });
+
+  const first = new Date(c.y, c.m, 1);
+  const offset = (first.getDay() + 1) % 7; // week starts Saturday
+  const daysInMonth = new Date(c.y, c.m + 1, 0).getDate();
+  const todayKey = calKey(new Date());
+
+  let cells = '';
+  for (let i = 0; i < offset; i++) cells += '<span class="cal-cell empty"></span>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const date = new Date(c.y, c.m, d);
+    const key = calKey(date);
+    const dayEvents = events[key] || [];
+    const dots = dayEvents.slice(0, 3).map(ev => `<span class="cal-dot ${esc(ev.status)}"></span>`).join('');
+    const cls = ['cal-cell'];
+    if (key === todayKey) cls.push('today');
+    if (key === c.selected) cls.push('selected');
+    if (dayEvents.length) cls.push('has-events');
+    cells += `<button class="${cls.join(' ')}" onclick="calSelect('${key}')"><span class="cal-day">${nf(d)}</span><span class="cal-dots">${dots}</span></button>`;
+  }
+  grid.innerHTML = cells;
+
+  const agendaTitle = document.getElementById('cal-agenda-title');
+  const agendaList = document.getElementById('cal-agenda-list');
+  const selDate = new Date(c.selected + 'T00:00:00');
+  if (agendaTitle) agendaTitle.textContent = fmtDay(selDate);
+  const dayEvents = events[c.selected] || [];
+  if (agendaList) {
+    agendaList.innerHTML = dayEvents.map(p => `
+      <div class="agenda-item">${statusPill(p.status)}
+        <div class="agenda-meta"><div class="agenda-title">${esc(p.title || '(untitled)')}</div>
+        <div class="agenda-time">${icon('clock', 12)} ${esc(p.scheduled_at ? new Date(p.scheduled_at).toLocaleTimeString(NX.lang === 'fa' ? 'fa-IR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '—')}</div></div>
+      </div>`).join('') || `<div class="empty-state small">${icon('schedule', 32)}<p>${esc(t('no_data'))}</p></div>`;
+  }
+}
+
+/* ================================================================== */
+/* Automations                                                         */
+/* ================================================================== */
 function viewAutomations() {
   return `
+    <div class="kpi-grid kpi-4" id="auto-kpis">${'<div class="kpi-card skeleton"></div>'.repeat(4)}</div>
     <div class="card">
-      <div class="card-header"><h3>${esc(t('automations'))}</h3><button class="btn btn-primary" onclick="openRuleModal()">+ ${esc(t('add_rule'))}</button></div>
-      <div id="rules-list" class="rules-list">${esc(t('loading'))}</div>
+      <div class="card-header"><div class="card-title">${icon('automations', 16)}<h3>${esc(t('automations'))}</h3></div><button class="btn btn-primary" onclick="openRuleModal()">${icon('plus', 16)} ${esc(t('add_rule'))}</button></div>
+      <div class="table-wrap"><table class="table" id="rules-table"><thead><tr><th>${esc(t('rule_name'))}</th><th>Trigger</th><th>${esc(t('keywords'))}</th><th class="num">${esc(t('automation_hits'))}</th><th>AI</th><th>${esc(t('status'))}</th><th>${esc(t('actions'))}</th></tr></thead><tbody>${skeletonRows(7, 4)}</tbody></table></div>
     </div>`;
 }
 
 async function loadAutomations() {
-  const el = document.getElementById('rules-list');
-  if (!el) return;
+  const tbody = document.querySelector('#rules-table tbody');
+  const kpisEl = document.getElementById('auto-kpis');
   try {
     const rules = await api('/automations');
-    el.innerHTML = rules.map(r => `
-      <div class="rule-item ${r.active ? '' : 'disabled'}">
-        <div class="rule-main"><div class="rule-name">${esc(r.name)} <span class="pill">${esc(r.trigger_type)}</span></div>
-          <div class="rule-keywords">${esc((r.keywords || []).join('، ') || '—')}</div>
-          <div class="rule-reply">${esc(r.reply)}</div></div>
-        <div class="rule-side"><div class="hits">${nf(r.hits)} hits</div>
-          <button class="btn btn-ghost btn-sm" onclick="toggleRule(${r.id}, ${r.active ? 'false' : 'true'})">${r.active ? '⏸' : '▶'}</button>
-          <button class="btn btn-ghost btn-sm danger-text" onclick="deleteRule(${r.id})">✕</button></div>
-      </div>`).join('') || `<p class="muted">${esc(t('no_data'))}</p>`;
-  } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+    const totalHits = rules.reduce((a, r) => a + (r.hits || 0), 0);
+    const active = rules.filter(r => r.active).length;
+    const ai = rules.filter(r => r.ai_enabled).length;
+    if (kpisEl) {
+      const cards = [
+        { label: t('total_rules'), value: nf(rules.length), icon: 'automations', tone: 'indigo' },
+        { label: t('active_rules'), value: nf(active), icon: 'check_circle', tone: 'green' },
+        { label: t('automation_hits'), value: nf(totalHits), icon: 'activity', tone: 'amber' },
+        { label: t('ai_enabled'), value: nf(ai), icon: 'spark', tone: 'rose' }
+      ];
+      kpisEl.innerHTML = cards.map(k => `<div class="kpi-card tone-${k.tone}"><div class="kpi-top"><span class="kpi-icon">${icon(k.icon, 18)}</span></div><div class="kpi-value">${esc(k.value)}</div><div class="kpi-label">${esc(k.label)}</div></div>`).join('');
+    }
+    if (tbody) {
+      tbody.innerHTML = rules.map(r => `
+        <tr class="${r.active ? '' : 'row-muted'}">
+          <td class="cell-title">${esc(r.name)}<div class="cell-sub" title="${esc(r.reply)}">${esc((r.reply || '').slice(0, 64))}${(r.reply || '').length > 64 ? '…' : ''}</div></td>
+          <td><span class="pill">${esc(r.trigger_type)}</span></td>
+          <td class="cell-keywords">${esc((r.keywords || []).join('، ') || '—')}</td>
+          <td class="num">${nf(r.hits)}</td>
+          <td>${r.ai_enabled ? icon('spark', 15) : '—'}</td>
+          <td>${r.active ? statusPill('active') : statusPill('closed')}</td>
+          <td class="row-actions"><button class="icon-btn" onclick="toggleRule(${r.id}, ${r.active ? 'false' : 'true'})" title="${r.active ? '⏸' : '▶'}">${r.active ? icon('x_circle', 16) : icon('check_circle', 16)}</button>
+          <button class="icon-btn danger-text" onclick="deleteRule(${r.id})" aria-label="${esc(t('remove'))}">${icon('trash', 16)}</button></td>
+        </tr>`).join('') || `<tr><td colspan="7" class="muted">${esc(t('no_data'))}</td></tr>`;
+    }
+  } catch (err) { if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="muted">${esc(err.message)}</td></tr>`; }
 }
 
 function openRuleModal() {
   modal(t('add_rule'), `
     <form id="rule-form" class="form-grid">
-      <label>${esc(t('rule_name'))}<input id="rule-name" required></label>
+      <div class="form-section wide">${NX.lang === 'fa' ? 'تعریف قانون' : 'Rule definition'}</div>
+      <label class="wide">${esc(t('rule_name'))}<input id="rule-name" required placeholder="${NX.lang === 'fa' ? 'مثال: پاسخ قیمت' : 'e.g. Price reply'}"></label>
       <label>Trigger<select id="rule-trigger"><option value="keyword">Keyword</option><option value="welcome">Welcome</option><option value="comment">Comment</option></select></label>
+      <label class="check wide"><input type="checkbox" id="rule-ai"> ${esc(t('ai_enabled'))}</label>
       <label class="wide">${esc(t('keywords'))}<input id="rule-keywords" placeholder="قیمت, price, cost"></label>
       <label class="wide">${esc(t('reply_text'))}<textarea id="rule-reply" rows="3" required></textarea></label>
-      <label class="check wide"><input type="checkbox" id="rule-ai"> AI enabled</label>
     </form>`, async () => {
     const keywords = document.getElementById('rule-keywords').value.split(/[,،]/).map(s => s.trim()).filter(Boolean);
     const payload = { name: document.getElementById('rule-name').value.trim(), trigger_type: document.getElementById('rule-trigger').value, keywords, reply: document.getElementById('rule-reply').value.trim(), ai_enabled: document.getElementById('rule-ai').checked };
     try { await api('/automations', { method: 'POST', body: payload }); toast(t('success')); loadAutomations(); }
     catch (err) { toast(err.message, 'danger'); }
-  }, t('save'));
+  }, t('save'), { wide: true });
 }
 
 async function toggleRule(id, active) {
   try { await api(`/automations/${id}`, { method: 'PUT', body: { active: active === true || active === 'true' } }); loadAutomations(); } catch (err) { toast(err.message, 'danger'); }
 }
 
-async function deleteRule(id) {
-  if (!confirm('Delete rule?')) return;
-  try { await api(`/automations/${id}`, { method: 'DELETE' }); loadAutomations(); } catch (err) { toast(err.message, 'danger'); }
+function deleteRule(id) {
+  confirmModal(NX.lang === 'fa' ? 'این قانون حذف شود؟' : 'Delete this rule?', async () => {
+    try { await api(`/automations/${id}`, { method: 'DELETE' }); toast(t('success')); loadAutomations(); } catch (err) { toast(err.message, 'danger'); }
+  });
 }
 
-/* ---------------- Analytics ---------------- */
+/* ================================================================== */
+/* Analytics                                                           */
+/* ================================================================== */
+const DONUT_COLORS = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6'];
+
 function viewAnalytics() {
-  return `<div class="card"><div class="card-header"><h3>${esc(t('analytics'))}</h3></div><div id="analytics-data">${esc(t('loading'))}</div></div>`;
-}
-
-async function loadAnalytics() {
-  const el = document.getElementById('analytics-data');
-  if (!el) return;
-  try {
-    const data = await api('/analytics');
-    const byAccount = {};
-    (data.metrics || []).slice().reverse().forEach(m => { (byAccount[m.account_id] = byAccount[m.account_id] || []).push(m.reach || 0); });
-    const accounts = data.accounts || [];
-    el.innerHTML = `
-      <div class="kpi-grid">${accounts.map(a => `
-        <div class="kpi"><div class="kpi-value">${compact(a.followers)}</div><div class="kpi-label">${esc(a.platform)} · ${esc(a.title)}</div>${sparkline(byAccount[a.id] || [], 120, 30)}</div>`).join('')}
-      </div>
-      <div class="table-wrap"><table class="table"><thead><tr><th>Day</th><th>Followers</th><th>Reach</th><th>Engagement</th><th>Messages</th></tr></thead><tbody>
-        ${(data.metrics || []).slice(0, 20).map(m => `<tr><td>${esc(m.day)}</td><td>${nf(m.followers)}</td><td>${nf(m.reach)}</td><td>${nf(m.engagement)}</td><td>${nf(m.messages)}</td></tr>`).join('')}
-      </tbody></table></div>`;
-  } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
-}
-
-/* ---------------- Settings ---------------- */
-function viewSettings() {
   return `
-    <div class="grid-2">
+    <div class="kpi-grid kpi-4" id="analytics-kpis">${'<div class="kpi-card skeleton"></div>'.repeat(4)}</div>
+    <div class="analytics-grid">
       <div class="card">
-        <div class="card-header"><h3>${esc(t('ai_settings'))}</h3></div>
-        <form id="settings-form" class="form-grid">
-          <label class="wide">AI Base URL<input id="set-base-url" placeholder="https://api.openai.com/v1"></label>
-          <label class="wide">AI API Key<input id="set-api-key" type="password" placeholder="sk-..."></label>
-          <label class="wide">Model<input id="set-model" placeholder="gpt-4o-mini"></label>
-          <label class="wide">System Prompt<textarea id="set-system" rows="3"></textarea></label>
-          <label class="wide">${esc(t('welcome_text'))}<textarea id="set-welcome" rows="2"></textarea></label>
-          <button type="submit" class="btn btn-primary wide">${esc(t('save_settings'))}</button>
-        </form>
+        <div class="card-header"><div class="card-title">${icon('analytics', 16)}<h3>${esc(t('reach_trend'))}</h3></div>
+          <button class="btn btn-secondary btn-sm" onclick="exportAnalyticsCsv()">${icon('download', 15)} ${esc(t('export_csv'))}</button></div>
+        <div class="chart-big" id="analytics-bars">${esc(t('loading'))}</div>
       </div>
       <div class="card">
-        <div class="card-header"><h3>${esc(t('settings'))}</h3></div>
-        <div class="settings-info"><p>${esc(NX.lang === 'fa' ? 'نسخه ۱.۱.۰ — داده‌ها در data/nexa.db ذخیره می‌شوند. رازها در data/secrets.env نگهداری می‌شوند.' : 'v1.1.0 — data lives in data/nexa.db, secrets in data/secrets.env.')}</p></div>
+        <div class="card-header"><div class="card-title">${icon('accounts', 16)}<h3>${esc(t('followers'))}</h3></div></div>
+        <div id="analytics-donut">${esc(t('loading'))}</div>
+        <div id="analytics-accounts" style="margin-top:.75rem"></div>
       </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">${icon('activity', 16)}<h3>${esc(t('analytics'))}</h3></div></div>
+      <div class="table-wrap"><table class="table table-dense"><thead><tr><th>${esc(t('day'))}</th><th class="num">${esc(t('followers'))}</th><th class="num">${esc(t('reach'))}</th><th class="num">${esc(t('engagement'))}</th><th class="num">${esc(t('messages'))}</th></tr></thead><tbody id="analytics-rows">${skeletonRows(5, 8)}</tbody></table></div>
     </div>`;
 }
 
-async function loadSettings() {
+async function loadAnalytics() {
+  const barsEl = document.getElementById('analytics-bars');
+  const donutEl = document.getElementById('analytics-donut');
+  const accEl = document.getElementById('analytics-accounts');
+  const rowsEl = document.getElementById('analytics-rows');
+  const kpisEl = document.getElementById('analytics-kpis');
   try {
-    const s = await api('/settings');
-    const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
-    set('set-base-url', s.ai_base_url); set('set-api-key', s.ai_api_key); set('set-model', s.ai_model);
-    set('set-system', s.ai_system_prompt); set('set-welcome', s.welcome_text);
-  } catch (err) { toast(err.message, 'danger'); }
+    const data = await api('/analytics');
+    const metrics = (data.metrics || []).slice().reverse(); // oldest → newest
+    const accounts = data.accounts || [];
+    window._analyticsRows = [...metrics].reverse();
+
+    const reachSeries = metrics.slice(-30).map(m => m.reach || 0);
+    const totalReach = metrics.reduce((a, m) => a + (m.reach || 0), 0);
+    const totalEng = metrics.reduce((a, m) => a + (m.engagement || 0), 0);
+    const totalMsg = metrics.reduce((a, m) => a + (m.messages || 0), 0);
+    const last7r = reachSeries.slice(-7).reduce((a, b) => a + b, 0);
+    const prev7r = reachSeries.slice(-14, -7).reduce((a, b) => a + b, 0);
+    const engRate = totalReach ? (totalEng / totalReach) * 100 : 0;
+
+    if (kpisEl) {
+      const cards = [
+        { label: t('kpi_reach'), value: compact(totalReach), icon: 'trending_up', tone: 'green', delta: pctDelta(last7r, prev7r) },
+        { label: t('kpi_engagement'), value: compact(totalEng), icon: 'spark', tone: 'amber' },
+        { label: NX.lang === 'fa' ? 'نرخ تعامل' : 'Engagement rate', value: engRate.toFixed(2) + '%', icon: 'activity', tone: 'indigo' },
+        { label: t('messages'), value: nf(totalMsg), icon: 'message', tone: 'rose' }
+      ];
+      kpisEl.innerHTML = cards.map(k => `<div class="kpi-card tone-${k.tone}"><div class="kpi-top"><span class="kpi-icon">${icon(k.icon, 18)}</span>${k.delta !== undefined ? deltaHtml(k.delta) : ''}</div><div class="kpi-value">${esc(k.value)}</div><div class="kpi-label">${esc(k.label)}</div></div>`).join('');
+    }
+
+    if (barsEl) barsEl.innerHTML = barChart(reachSeries, 640, 190);
+
+    const maxFollowers = Math.max(1, ...accounts.map(a => a.followers || 0));
+    if (donutEl) {
+      const segments = accounts.map((a, i) => ({ label: a.title || `#${a.id}`, value: a.followers || 0, color: DONUT_COLORS[i % DONUT_COLORS.length] }));
+      donutEl.innerHTML = segments.length ? donut(segments, 150) : `<p class="muted">${esc(t('no_data'))}</p>`;
+    }
+    if (accEl) {
+      accEl.innerHTML = accounts.map(a => hbar(a.title || a.platform, a.followers || 0, maxFollowers)).join('');
+    }
+    if (rowsEl) {
+      rowsEl.innerHTML = (data.metrics || []).slice(0, 20).map(m => `<tr><td class="mono">${esc(m.day)}</td><td class="num">${nf(m.followers)}</td><td class="num">${nf(m.reach)}</td><td class="num">${nf(m.engagement)}</td><td class="num">${nf(m.messages)}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">${esc(t('no_data'))}</td></tr>`;
+    }
+  } catch (err) {
+    if (barsEl) barsEl.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+  }
 }
 
-async function saveSettingsForm(e) {
-  e.preventDefault();
-  const val = id => (document.getElementById(id)?.value || '').trim();
-  try {
-    await api('/settings', { method: 'PUT', body: { ai_base_url: val('set-base-url'), ai_api_key: val('set-api-key'), ai_model: val('set-model'), ai_system_prompt: val('set-system'), welcome_text: val('set-welcome') } });
-    toast(t('success'));
-  } catch (err) { toast(err.message, 'danger'); }
+function exportAnalyticsCsv() {
+  const rows = window._analyticsRows || [];
+  if (!rows.length) { toast(t('no_data'), 'warning'); return; }
+  const csv = [['day', 'followers', 'reach', 'engagement', 'messages'].join(','),
+    ...rows.map(r => [r.day, r.followers ?? 0, r.reach ?? 0, r.engagement ?? 0, r.messages ?? 0].join(','))].join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'nexa-analytics.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast(t('success'));
 }
 
-/* ---------------- Team ---------------- */
+/* ================================================================== */
+/* Team                                                                */
+/* ================================================================== */
 function viewTeam() {
   return `
     <div class="card">
-      <div class="card-header"><h3>${esc(t('team'))}</h3><button class="btn btn-primary" onclick="openInviteLinkModal()">+ ${esc(t('create_invite'))}</button></div>
-      <div class="table-wrap"><table class="table" id="team-table"><thead><tr><th>${esc(t('email'))}</th><th>${esc(t('role'))}</th><th>${esc(t('status'))}</th></tr></thead><tbody><tr><td colspan="3">${esc(t('loading'))}</td></tr></tbody></table></div>
+      <div class="card-header"><div class="card-title">${icon('team', 16)}<h3>${esc(t('team'))}</h3></div>
+        <button class="btn btn-primary" onclick="openInviteLinkModal()">${icon('plus', 16)} ${esc(t('create_invite'))}</button></div>
+      <div class="table-wrap"><table class="table" id="team-table"><thead><tr><th>${esc(t('member_email'))}</th><th>${esc(t('member_role'))}</th><th>${esc(t('member_status'))}</th><th>${esc(t('actions'))}</th></tr></thead><tbody>${skeletonRows(4, 4)}</tbody></table></div>
     </div>`;
 }
 
@@ -373,14 +813,22 @@ async function loadTeam() {
   if (!tbody) return;
   try {
     const data = await api('/users');
-    tbody.innerHTML = data.map(u => `<tr><td>${esc(u.email)}</td><td><span class="pill">${esc(u.role)}</span></td><td>${u.is_active ? '✓' : '—'}</td></tr>`).join('');
-  } catch (err) { tbody.innerHTML = `<tr><td colspan="3">${esc(err.message)}</td></tr>`; }
+    tbody.innerHTML = data.map(u => `
+      <tr><td><div class="cell-user">${avatarHtml(u.name || u.email, u.avatar_color, 32)}<span class="cell-title">${esc(u.name || u.email)}<span class="cell-sub">${esc(u.email)}</span></span></div></td>
+        <td><span class="pill pill-role-${esc(u.role)}">${esc(u.role)}</span></td>
+        <td>${u.is_active ? `<span class="status-pill ok">${esc(t('active_label'))}</span>` : `<span class="status-pill bad">${esc(t('inactive_label'))}</span>`}</td>
+        <td class="row-actions">${u.role !== 'owner' ? `<button class="icon-btn danger-text" onclick="removeMember(${u.id})" aria-label="${esc(t('remove'))}">${icon('trash', 15)}</button>` : '<span class="muted">—</span>'}</td>
+      </tr>`).join('') || `<tr><td colspan="4" class="muted">${esc(t('no_data'))}</td></tr>`;
+  } catch (err) {
+    const msg = /403|Forbidden/i.test(err.message) ? t('admin_only') : err.message;
+    tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state small">${icon('shield', 32)}<p>${esc(msg)}</p></div></td></tr>`;
+  }
 }
 
 function openInviteLinkModal() {
   modal(t('create_invite'), `
     <form id="invite-form" class="form-grid">
-      <label class="wide">${esc(t('email'))}<input id="invite-email" type="email" required></label>
+      <label class="wide">${esc(t('email'))}<input id="invite-email" type="email" required placeholder="name@example.com"></label>
       <label>${esc(t('role'))}<select id="invite-role"><option value="member">member</option><option value="admin">admin</option></select></label>
     </form>`, async () => {
     const email = document.getElementById('invite-email').value.trim();
@@ -394,29 +842,169 @@ function openInviteLinkModal() {
   }, t('confirm'));
 }
 
-/* ---------------- Invite (public) ---------------- */
-function viewInvite() {
-  return `
-    <div class="login-wrap"><div class="login-card">
-      <div class="login-brand">${LOGO}<div><div class="login-title">Nexa</div><div class="login-tag">Social Suite</div></div></div>
-      <h2>${esc(t('welcome'))}</h2>
-      <form id="invite-accept-form" class="login-form">
-        <input id="invite-name" class="input" placeholder="${esc(t('full_name'))}" required>
-        <input id="invite-password" class="input" type="password" placeholder="${esc(t('password'))}" required minlength="8">
-        <button class="btn btn-primary btn-block" type="submit">${esc(t('confirm'))}</button>
-      </form>
-    </div></div>`;
+function removeMember(id) {
+  confirmModal(NX.lang === 'fa' ? 'این عضو از تیم حذف شود؟' : 'Remove this member from the team?', async () => {
+    try { await api(`/users/${id}`, { method: 'DELETE' }); toast(t('success')); loadTeam(); } catch (err) { toast(err.message, 'danger'); }
+  });
 }
 
-/* ---------------- Routes registry ---------------- */
+/* ================================================================== */
+/* Settings                                                            */
+/* ================================================================== */
+function viewSettings() {
+  return `
+    <div class="settings-grid">
+      <div class="card">
+        <div class="card-header"><div class="card-title">${icon('spark', 16)}<h3>${esc(t('ai_settings'))}</h3></div></div>
+        <form id="settings-form" class="form-grid">
+          <label class="wide">AI Base URL<input id="set-base-url" placeholder="https://api.openai.com/v1"></label>
+          <label class="wide">AI API Key<input id="set-api-key" type="password" autocomplete="off" placeholder="sk-…"></label>
+          <label class="wide">Model<input id="set-model" placeholder="gpt-4o-mini"></label>
+          <label class="wide">System Prompt<textarea id="set-system" rows="3"></textarea></label>
+          <label class="wide">${esc(t('welcome_text'))}<textarea id="set-welcome" rows="2"></textarea></label>
+          <div class="wide"><button type="submit" class="btn btn-primary">${icon('check', 16)} ${esc(t('save_settings'))}</button></div>
+        </form>
+      </div>
+      <div class="settings-side">
+        <div class="card">
+          <div class="card-header"><div class="card-title">${icon('info', 16)}<h3>${esc(t('about'))}</h3></div></div>
+          <dl class="about-list">
+            <div><dt>${esc(t('version'))}</dt><dd class="mono">v${APP_VERSION}</dd></div>
+            <div><dt>${esc(t('storage'))}</dt><dd class="mono">data/nexa.db</dd></div>
+            <div><dt>${esc(t('api_status'))}</dt><dd id="about-health">…</dd></div>
+            <div><dt>${esc(t('role'))}</dt><dd id="about-role">…</dd></div>
+          </dl>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">${icon('shield', 16)}<h3>${esc(t('danger_zone'))}</h3></div></div>
+          <p class="settings-note">${icon('shield', 15)} ${esc(t('security_note'))}</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function loadSettings() {
+  try {
+    const s = await api('/settings');
+    const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+    set('set-base-url', s.ai_base_url); set('set-api-key', s.ai_api_key); set('set-model', s.ai_model);
+    set('set-system', s.ai_system_prompt); set('set-welcome', s.welcome_text);
+  } catch (err) { toast(err.message, 'danger'); }
+  fetch('/healthz').then(r => r.json()).then(h => {
+    const el = document.getElementById('about-health');
+    if (el) el.innerHTML = `<span class="status-pill ok">${esc(t('operational'))}</span>`;
+  }).catch(() => {
+    const el = document.getElementById('about-health');
+    if (el) el.innerHTML = `<span class="status-pill bad">${esc(t('disconnected'))}</span>`;
+  });
+  const me = NX.user;
+  const roleEl = document.getElementById('about-role');
+  if (roleEl && me) roleEl.textContent = me.role || '—';
+}
+
+async function saveSettingsForm(e) {
+  e.preventDefault();
+  const val = id => (document.getElementById(id)?.value || '').trim();
+  try {
+    await api('/settings', { method: 'PUT', body: { ai_base_url: val('set-base-url'), ai_api_key: val('set-api-key'), ai_model: val('set-model'), ai_system_prompt: val('set-system'), welcome_text: val('set-welcome') } });
+    toast(t('success'));
+  } catch (err) { toast(err.message, 'danger'); }
+}
+
+/* ================================================================== */
+/* Profile — account + appearance + password                           */
+/* ================================================================== */
+function viewProfile() {
+  const u = NX.user || {};
+  return `
+    <div class="profile-grid">
+      <div class="card profile-card">
+        <div class="profile-hero">${avatarHtml(u.name || u.email, u.avatar_color, 88)}
+          <div><div class="profile-name">${esc(u.name || '—')}</div><div class="profile-email">${esc(u.email || '')}</div><span class="pill pill-role-${esc(u.role || 'member')}">${esc(u.role || 'member')}</span></div>
+        </div>
+        <div class="profile-meta">
+          <div><span class="muted">${esc(t('version'))}</span><span class="mono">Nexa v${APP_VERSION}</span></div>
+          <div><span class="muted">${esc(t('api_status'))}</span><span class="status-pill ok">${esc(t('operational'))}</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">${icon('profile', 16)}<h3>${esc(t('appearance'))}</h3></div></div>
+        <div class="appearance-rows">
+          <div class="appearance-row"><span>${esc(t('theme'))}</span>
+            <div class="segmented">
+              <button class="seg-btn ${NX.theme === 'light' ? 'active' : ''}" onclick="setThemePref('light')">${icon('sun', 15)} ${esc(t('light'))}</button>
+              <button class="seg-btn ${NX.theme === 'dark' ? 'active' : ''}" onclick="setThemePref('dark')">${icon('moon', 15)} ${esc(t('dark'))}</button>
+            </div>
+          </div>
+          <div class="appearance-row"><span>${esc(t('language'))}</span>
+            <div class="segmented">
+              <button class="seg-btn ${NX.lang === 'fa' ? 'active' : ''}" onclick="setLangPref('fa')">فارسی</button>
+              <button class="seg-btn ${NX.lang === 'en' ? 'active' : ''}" onclick="setLangPref('en')">English</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">${icon('shield', 16)}<h3>${esc(t('change_password'))}</h3></div></div>
+        <form id="password-form" class="form-grid">
+          <label class="wide">${esc(t('new_password'))}<input id="pwd-new" type="password" minlength="8" required autocomplete="new-password" placeholder="••••••••"></label>
+          <div class="wide"><button type="submit" class="btn btn-primary">${icon('check', 16)} ${esc(t('save'))}</button></div>
+        </form>
+      </div>
+    </div>`;
+}
+
+async function changePasswordFromForm(e) {
+  e.preventDefault();
+  const val = document.getElementById('pwd-new')?.value || '';
+  if (val.length < 8) { toast(NX.lang === 'fa' ? 'رمز باید حداقل ۸ کاراکتر باشد' : 'Password must be at least 8 characters', 'warning'); return; }
+  try {
+    await api(`/users/${NX.user?.id}/password`, { method: 'POST', body: { password: val } });
+    document.getElementById('pwd-new').value = '';
+    toast(t('password_changed'));
+  } catch (err) { toast(err.message, 'danger'); }
+}
+
+function setThemePref(theme) { NX.theme = theme; saveState(); applyTheme(); renderShell(); navigate('#profile'); }
+function setLangPref(lang) { NX.lang = lang; saveState(); applyLangDir(); boot(); }
+
+/* ================================================================== */
+/* Invite (public)                                                     */
+/* ================================================================== */
+function viewInvite() {
+  return `
+    <div class="login-shell">
+      <div class="login-brand-panel">
+        <div class="lb-top">${LOGO}<span class="lb-name">Nexa <em>Social Suite</em></span></div>
+        <div class="lb-bottom"><div class="lb-badge">${icon('spark', 14)} Nexa v${APP_VERSION}</div><h1 class="lb-headline">${NX.lang === 'fa' ? 'عملیات شبکه‌های اجتماعی در یک مرکز واحد' : 'All your social operations in one command center'}</h1></div>
+      </div>
+      <div class="login-form-panel">
+        <div class="login-card">
+          <h2 class="login-heading">${esc(t('welcome'))}</h2>
+          <p class="login-sub">${NX.lang === 'fa' ? 'برای فعال‌سازی حساب خود، نام و رمز عبور را وارد کنید.' : 'Set your name and password to activate your account.'}</p>
+          <form id="invite-accept-form" class="login-form">
+            <label class="field"><span>${esc(t('full_name'))}</span><input id="invite-name" class="input" required autocomplete="name" placeholder="${NX.lang === 'fa' ? 'نام شما' : 'Your name'}"></label>
+            <label class="field"><span>${esc(t('password'))}</span><input id="invite-password" class="input" type="password" required minlength="8" autocomplete="new-password" placeholder="••••••••"></label>
+            <button class="btn btn-primary btn-block btn-lg" type="submit">${esc(t('confirm'))} ${icon('chevron_left', 16)}</button>
+          </form>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ================================================================== */
+/* Routes registry                                                     */
+/* ================================================================== */
 const ROUTES = [
-  { hash: '#dashboard', view: viewDashboard, load: loadDashboard, group: 'workspace', icon: 'dashboard' },
-  { hash: '#inbox', view: viewInbox, load: loadConversations, group: 'workspace', icon: 'inbox' },
-  { hash: '#accounts', view: viewAccounts, load: loadAccounts, group: 'content', icon: 'accounts' },
-  { hash: '#studio', view: viewStudio, load: loadCalendar, group: 'content', icon: 'studio' },
+  { hash: '#dashboard', view: viewDashboard, load: loadDashboard, group: 'overview', icon: 'dashboard' },
+  { hash: '#hub', view: viewHub, load: loadHub, group: 'overview', icon: 'hub' },
+  { hash: '#inbox', view: viewInbox, load: loadConversations, group: 'operations', icon: 'inbox' },
+  { hash: '#accounts', view: viewAccounts, load: loadAccounts, group: 'operations', icon: 'accounts' },
+  { hash: '#team', view: viewTeam, load: loadTeam, group: 'operations', icon: 'team' },
+  { hash: '#studio', view: viewStudio, load: loadScheduleSidebar, group: 'content', icon: 'studio', after: () => bindStudioPreview() },
   { hash: '#schedule', view: viewSchedule, load: loadSchedule, group: 'content', icon: 'schedule' },
   { hash: '#automations', view: viewAutomations, load: loadAutomations, group: 'growth', icon: 'automations' },
   { hash: '#analytics', view: viewAnalytics, load: loadAnalytics, group: 'growth', icon: 'analytics' },
-  { hash: '#team', view: viewTeam, load: loadTeam, group: 'system', icon: 'team' },
-  { hash: '#settings', view: viewSettings, load: loadSettings, group: 'system', icon: 'settings' }
+  { hash: '#settings', view: viewSettings, load: loadSettings, group: 'system', icon: 'settings' },
+  { hash: '#profile', view: viewProfile, load: null, group: 'system', icon: 'profile' }
 ];

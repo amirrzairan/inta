@@ -1,89 +1,187 @@
-/* App shell: routing, login, command palette, shortcuts, boot */
+/* App shell: sidebar nav · topbar · router · login · palette · boot */
 'use strict';
+
+const LOGIN_PREFILL_EMAIL = 'amirrza2000@yahoo.com';
+
+/* ---------------- Shell ---------------- */
+const NAV_GROUPS = [
+  { id: 'overview', labelKey: 'overview' },
+  { id: 'operations', labelKey: 'operations' },
+  { id: 'content', labelKey: 'content' },
+  { id: 'growth', labelKey: 'growth' },
+  { id: 'system', labelKey: 'system' }
+];
+
+function currentRoute() {
+  return ROUTES.find(r => r.hash === NX.route) || ROUTES[0];
+}
 
 function renderShell() {
   const appEl = document.getElementById('app');
-  const dir = NX.lang === 'fa' ? 'rtl' : 'ltr';
-  document.documentElement.setAttribute('lang', NX.lang);
-  document.documentElement.setAttribute('dir', dir);
+  const current = currentRoute();
+  applyLangDir();
+  applyTheme();
+
+  const navHtml = NAV_GROUPS.map(group => {
+    const items = ROUTES.filter(r => r.group === group.id);
+    if (!items.length) return '';
+    return `<div class="nav-group-label">${esc(t(group.labelKey))}</div>` + items.map(r => {
+      const badge = r.hash === '#inbox' && window._unreadCount ? `<span class="nav-badge" id="nav-inbox-badge">${nf(window._unreadCount)}</span>` : (r.hash === '#inbox' ? '<span class="nav-badge hidden" id="nav-inbox-badge"></span>' : '');
+      return `<button class="nav-item ${r.hash === current.hash ? 'active' : ''}" data-nav="${r.hash}">${icon(r.icon, 17)}<span class="nav-text">${esc(t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)))}</span>${badge}</button>`;
+    }).join('');
+  }).join('');
+
+  const user = NX.user || { email: '', role: '' };
   appEl.innerHTML = `
     <div class="shell">
-      <aside class="sidebar" id="sidebar">
-        <div class="sidebar-brand">${LOGO}<span class="brand-name">Nexa<em>Suite</em></span><button class="icon-btn sidebar-toggle" id="sidebar-toggle" aria-label="menu">≡</button></div>
-        <nav class="sidebar-nav" id="sidebar-nav" aria-label="Main navigation"></nav>
-        <div class="sidebar-user" id="sidebar-user"></div>
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar-brand">${LOGO}<span class="brand-name">Nexa<em>Social Suite</em></span>
+          <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="${esc(t('cancel'))}">${icon('x', 18)}</button>
+        </div>
+        <nav class="sidebar-nav">${navHtml}</nav>
+        <div class="sidebar-status">
+          <div class="sidebar-status-row"><span class="status-dot ok"></span><span>${esc(t('api_status'))}</span><span class="sidebar-status-value">${esc(t('operational'))}</span></div>
+          <div class="sidebar-status-row"><span class="status-dot ok"></span><span>SQLite</span><span class="sidebar-status-value mono">data/nexa.db</span></div>
+        </div>
+        <div class="sidebar-user">
+          ${avatarHtml(user.name || user.email, user.avatar_color, 38)}
+          <div class="sidebar-user-meta"><span class="sidebar-user-name">${esc(user.name || user.email)}</span><span class="sidebar-user-role">${esc(user.role || '')}</span></div>
+          <button class="icon-btn" id="logout-btn" title="${esc(t('logout'))}" aria-label="${esc(t('logout'))}">${icon('logout', 18)}</button>
+        </div>
       </aside>
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
       <div class="main-col">
         <header class="topbar">
-          <div class="topbar-left"><h1 id="page-title"></h1></div>
-          <div class="topbar-actions">
-            <button class="icon-btn" onclick="openCommandPalette()" title="Ctrl/Cmd+K">${icon('search', 18)}</button>
-            <button class="icon-btn" onclick="toggleLang()" title="FA/EN">🌐</button>
-            <button class="icon-btn" onclick="toggleTheme()" title="${esc(t('theme'))}">${NX.theme === 'light' ? '🌙' : '☀️'}</button>
-            <button class="icon-btn" onclick="logout()" title="${esc(t('logout'))}">⏻</button>
+          <div class="topbar-start">
+            <button class="icon-btn sidebar-toggle" id="sidebar-toggle" aria-label="Menu">${icon('menu', 20)}</button>
+            <nav class="breadcrumb" aria-label="Breadcrumb"><span class="crumb">Nexa</span><span class="crumb-sep">${icon('chevron_left', 14)}</span><span class="crumb current">${esc(t(current.icon === 'profile' ? 'profile' : current.hash.slice(1)))}</span></nav>
+          </div>
+          <div class="topbar-end">
+            <button class="topbar-search" id="topbar-search" aria-label="${esc(t('search'))}">${icon('search', 15)}<span>${esc(t('search'))}…</span><kbd>Ctrl K</kbd></button>
+            <span class="env-pill" title="${esc(t('production'))}"><span class="status-dot ok"></span>${esc(t('production'))}</span>
+            <button class="icon-btn" id="lang-btn" title="FA/EN">${icon('globe', 18)}</button>
+            <button class="icon-btn" id="theme-btn" title="${esc(t('theme'))}">${icon(NX.theme === 'dark' ? 'sun' : 'moon', 18)}</button>
+            <button class="icon-btn bell" id="bell-btn" aria-label="${esc(t('notifications'))}">${icon('bell', 18)}<span class="bell-dot hidden" id="bell-dot"></span></button>
+            <div class="notif-panel hidden" id="notif-panel" role="dialog" aria-label="${esc(t('notifications'))}">
+              <div class="notif-head"><strong>${esc(t('notifications'))}</strong><a href="#dashboard" class="card-link">${esc(t('view_all'))}</a></div>
+              <div class="notif-list" id="notif-list">${esc(t('loading'))}</div>
+            </div>
+            <button class="user-chip" id="user-chip" title="${esc(t('profile'))}">${avatarHtml(user.name || user.email, user.avatar_color, 30)}<span class="user-chip-meta"><span class="user-chip-email">${esc(user.email)}</span></span></button>
           </div>
         </header>
         <main class="page" id="page-content" tabindex="-1"></main>
+        <footer class="statusbar"><span class="statusbar-item">${icon('shield', 12)} Nexa v${APP_VERSION}</span><span class="statusbar-sep">·</span><span class="statusbar-item">${esc(t('api_status'))}: <strong>${esc(t('operational'))}</strong></span><span class="statusbar-sep">·</span><span class="statusbar-item">insta.amirrezasalehi.ir</span><span class="statusbar-item statusbar-end mono" id="statusbar-clock"></span></footer>
       </div>
     </div>`;
-  document.getElementById('sidebar-toggle').addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
-  document.getElementById('sidebar-user').innerHTML = `
-    <span class="avatar" style="background:${esc(NX.user?.avatar_color || '#6366f1')}">${esc((NX.user?.name || NX.user?.email || '?').charAt(0).toUpperCase())}</span>
-    <span class="sidebar-user-meta"><span class="sidebar-user-name">${esc(NX.user?.name || '')}</span><span class="sidebar-user-email">${esc(NX.user?.email || '')}</span></span>`;
-  renderNav();
+
+  document.querySelectorAll('[data-nav]').forEach(btn => btn.addEventListener('click', () => navigate(btn.getAttribute('data-nav'))));
+  document.getElementById('logout-btn')?.addEventListener('click', logout);
+  document.getElementById('sidebar-toggle')?.addEventListener('click', () => document.getElementById('sidebar')?.classList.toggle('open'));
+  document.getElementById('sidebar-close')?.addEventListener('click', () => document.getElementById('sidebar')?.classList.remove('open'));
+  document.getElementById('sidebar-backdrop')?.addEventListener('click', () => document.getElementById('sidebar')?.classList.remove('open'));
+  document.getElementById('lang-btn')?.addEventListener('click', () => { NX.lang = NX.lang === 'fa' ? 'en' : 'fa'; saveState(); boot(); });
+  document.getElementById('theme-btn')?.addEventListener('click', () => { NX.theme = NX.theme === 'dark' ? 'light' : 'dark'; saveState(); boot(); });
+  document.getElementById('topbar-search')?.addEventListener('click', openCommandPalette);
+  document.getElementById('user-chip')?.addEventListener('click', () => navigate('#profile'));
+  document.getElementById('bell-btn')?.addEventListener('click', toggleNotifications);
+
+  startClock();
+  loadUnreadBadge();
   route();
 }
 
-function renderNav() {
-  const nav = document.getElementById('sidebar-nav');
-  if (!nav) return;
-  const groups = {};
-  ROUTES.forEach(r => { (groups[r.group] = groups[r.group] || []).push(r); });
-  const groupLabels = NX.lang === 'fa'
-    ? { workspace: 'فضای کار', content: 'مدیریت محتوا', growth: 'رشد و خودکارسازی', system: 'مدیریت سامانه' }
-    : { workspace: 'Workspace', content: 'Content', growth: 'Growth', system: 'System' };
-  nav.innerHTML = Object.entries(groups).map(([g, rs]) => `
-    <div class="nav-group">${esc(groupLabels[g] || g)}</div>
-    ${rs.map(r => `<button class="nav-item ${NX.route === r.hash ? 'active' : ''}" data-hash="${r.hash}">${icon(r.icon, 18)}<span>${esc(t(r.hash.slice(1)))}</span></button>`).join('')}`).join('');
-  nav.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => navigate(btn.dataset.hash)));
+function navigate(hash) {
+  NX.route = hash;
+  window.location.hash = hash;
+  if (document.getElementById('page-content')) route();
+  document.getElementById('sidebar')?.classList.remove('open');
 }
 
 function route() {
   const content = document.getElementById('page-content');
-  const title = document.getElementById('page-title');
-  if (!content || !title) return;
-  NX.route = window.location.hash || '#dashboard';
-  const current = ROUTES.find(r => r.hash === NX.route) || ROUTES[0];
-  title.textContent = t(current.hash.slice(1));
-  content.innerHTML = `<div class="fade-in">${current.view()}</div>`;
-  // Wire forms that depend on page markup
-  const replyForm = document.getElementById('reply-form');
-  if (replyForm) replyForm.addEventListener('submit', sendReplyFromForm);
-  const settingsForm = document.getElementById('settings-form');
-  if (settingsForm) settingsForm.addEventListener('submit', saveSettingsForm);
-  renderNav();
-  window.currentConvId = null;
-  if (current.load) current.load();
+  if (!content) return;
+  const route = currentRoute();
+  content.innerHTML = route.view();
+  content.classList.remove('fade-in');
+  void content.offsetWidth;
+  content.classList.add('fade-in');
+  document.querySelectorAll('[data-nav]').forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-nav') === route.hash));
+  document.querySelector('.breadcrumb .current')?.replaceChildren(document.createTextNode(t(route.icon === 'profile' ? 'profile' : route.hash.slice(1))));
+  if (typeof route.after === 'function') route.after();
+  if (typeof route.load === 'function') { try { route.load(); } catch (err) { console.error(err); } }
+  wirePageForms(content);
+  content.focus({ preventScroll: true });
 }
 
-function navigate(hash) {
-  if (window.location.hash !== hash) window.location.hash = hash;
-  else route();
+/* Bind forms/inputs that live inside the re-rendered page content */
+function wirePageForms(content) {
+  content.querySelector('#reply-form')?.addEventListener('submit', sendReplyFromForm);
+  content.querySelector('#settings-form')?.addEventListener('submit', saveSettingsForm);
+  content.querySelector('#password-form')?.addEventListener('submit', changePasswordFromForm);
+  const search = content.querySelector('#conv-search');
+  if (search) {
+    search.value = window._inboxQuery || '';
+    search.addEventListener('input', e => { window._inboxQuery = e.target.value; renderConversationList(); });
+  }
+  content.querySelectorAll('#conv-filters .chip').forEach(chip => chip.addEventListener('click', () => {
+    window._inboxFilter = chip.getAttribute('data-filter');
+    content.querySelectorAll('#conv-filters .chip').forEach(c => c.classList.toggle('active', c === chip));
+    renderConversationList();
+  }));
 }
 
-function toggleTheme() {
-  NX.theme = NX.theme === 'light' ? 'dark' : 'light';
-  document.documentElement.setAttribute('data-theme', NX.theme);
-  saveState();
-  renderShell();
+/* ---------------- Unread badge + notifications ---------------- */
+async function loadUnreadBadge() {
+  try {
+    const data = await api('/inbox/conversations');
+    const unread = (data || []).reduce((a, c) => a + (c.unread || 0), 0);
+    window._unreadCount = unread;
+    const badge = document.getElementById('nav-inbox-badge');
+    if (badge) {
+      badge.textContent = unread > 0 ? nf(unread) : '';
+      badge.classList.toggle('hidden', unread === 0);
+    }
+    const dot = document.getElementById('bell-dot');
+    if (dot) dot.classList.toggle('hidden', unread === 0);
+  } catch { /* non-fatal */ }
 }
 
-function toggleLang() {
-  NX.lang = NX.lang === 'fa' ? 'en' : 'fa';
-  saveState();
-  renderShell();
+async function toggleNotifications() {
+  const panel = document.getElementById('notif-panel');
+  if (!panel) return;
+  const willShow = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden');
+  if (!willShow) return;
+  const list = document.getElementById('notif-list');
+  try {
+    const logs = await api('/auth/activity');
+    list.innerHTML = (logs || []).slice(0, 6).map(l => `
+      <div class="notif-item"><span class="dot dot-${esc(l.level)}"></span>
+        <div class="notif-body"><div class="notif-action">${esc(l.action)}</div><div class="notif-detail">${esc(l.detail)}</div></div>
+        <time>${esc(relTime(l.created_at))}</time>
+      </div>`).join('') || `<div class="notif-empty">${esc(t('no_activity'))}</div>`;
+  } catch (err) {
+    list.innerHTML = `<div class="notif-empty">${esc(err.message)}</div>`;
+  }
 }
 
+function closeNotifOnOutside(e) {
+  const panel = document.getElementById('notif-panel');
+  if (!panel || panel.classList.contains('hidden')) return;
+  if (!panel.contains(e.target) && !document.getElementById('bell-btn')?.contains(e.target)) panel.classList.add('hidden');
+}
+document.addEventListener('click', closeNotifOnOutside);
+
+let _clockTimer = null;
+function startClock() {
+  clearInterval(_clockTimer);
+  const el = () => document.getElementById('statusbar-clock');
+  const tick = () => { const node = el(); if (node) node.textContent = new Date().toLocaleTimeString(NX.lang === 'fa' ? 'fa-IR' : 'en-GB'); };
+  tick();
+  _clockTimer = setInterval(tick, 1000);
+}
+
+/* ---------------- Logout ---------------- */
 function logout() {
   localStorage.removeItem('nexa.token');
   NX.token = null;
@@ -91,35 +189,50 @@ function logout() {
   renderLogin();
 }
 
-// Deployment pre-fill — set the login email on page load. This is the ONLY
-// credential hint the frontend may know; the password is never stored here.
-const LOGIN_PREFILL_EMAIL = 'amirrza2000@yahoo.com';
-
+/* ---------------- Login (split screen) ---------------- */
 function renderLogin() {
   const appEl = document.getElementById('app');
-  document.documentElement.setAttribute('lang', NX.lang);
-  document.documentElement.setAttribute('dir', NX.lang === 'fa' ? 'rtl' : 'ltr');
+  applyLangDir();
+  applyTheme();
   appEl.innerHTML = `
-    <div class="login-wrap">
-      <div class="login-card">
-        <div class="login-brand">${LOGO}<div><div class="login-title">Nexa</div><div class="login-tag">Social Suite</div></div></div>
-        <p class="login-domain">insta.amirrezasalehi.ir</p>
-        <p class="login-sub">${esc(NX.lang === 'fa' ? 'مدیریت هوشمند شبکه‌های اجتماعی در یک پنل' : 'Every channel. One panel.')}</p>
-        <form id="login-form" class="login-form" autocomplete="on">
-          <input id="login-email" class="input" type="email" placeholder="${esc(t('email'))}" value="${esc(LOGIN_PREFILL_EMAIL)}" required autocomplete="username">
-          <input id="login-password" class="input" type="password" placeholder="${esc(t('password'))}" required autocomplete="current-password">
-          <button class="btn btn-primary btn-block" type="submit" id="login-submit">${esc(t('login_btn'))}</button>
-          <p class="login-error" id="login-error" role="alert"></p>
-        </form>
+    <div class="login-shell">
+      <div class="login-brand-panel">
+        <div class="lb-top">${LOGO}<span class="lb-name">Nexa <em>Social Suite</em></span></div>
+        <div class="lb-bottom">
+          <div class="lb-badge">${icon('spark', 14)} Nexa v${APP_VERSION} · insta.amirrezasalehi.ir</div>
+          <h1 class="lb-headline">${NX.lang === 'fa' ? 'عملیات شبکه‌های اجتماعی در یک مرکز واحد' : 'All your social operations in one command center'}</h1>
+          <ul class="lb-points">
+            <li>${icon('check_circle', 17)} ${NX.lang === 'fa' ? 'صندوق یکپارچه پیام با اتوماسیون هوشمند' : 'Unified inbox with smart automation'}</li>
+            <li>${icon('check_circle', 17)} ${NX.lang === 'fa' ? 'انتشار زمان‌بندی‌شده و استودیو تولید محتوا' : 'Scheduled publishing and content studio'}</li>
+            <li>${icon('check_circle', 17)} ${NX.lang === 'fa' ? 'تحلیل عملکرد و گزارش‌گیری در لحظه' : 'Live analytics and reporting'}</li>
+          </ul>
+        </div>
       </div>
-      <button class="icon-btn login-lang" onclick="toggleLangLogin()">🌐</button>
+      <div class="login-form-panel">
+        <div class="login-lang-row"><button class="icon-btn" id="login-lang" title="FA/EN">${icon('globe', 18)}<span class="login-lang-text">${NX.lang === 'fa' ? 'EN' : 'فا'}</span></button></div>
+        <div class="login-card">
+          <h2 class="login-heading">${esc(t('login'))}</h2>
+          <p class="login-sub">${NX.lang === 'fa' ? 'برای ورود به پنل مدیریت، مشخصات خود را وارد کنید.' : 'Enter your credentials to access the panel.'}</p>
+          <form id="login-form" class="login-form" autocomplete="on">
+            <label class="field"><span>${esc(t('email'))}</span><input id="login-email" class="input input-lg" type="email" value="${esc(LOGIN_PREFILL_EMAIL)}" required autocomplete="username" spellcheck="false"></label>
+            <label class="field"><span>${esc(t('password'))}</span><input id="login-password" class="input input-lg" type="password" placeholder="••••••••" required autocomplete="current-password"></label>
+            <button class="btn btn-primary btn-block btn-lg" type="submit" id="login-submit"><span class="btn-label">${esc(t('login_btn'))}</span>${icon('chevron_left', 16)}</button>
+            <p class="login-error" id="login-error" role="alert"></p>
+          </form>
+          <p class="login-foot">${icon('shield', 13)} ${NX.lang === 'fa' ? 'اتصال امن · رمزنگاری پایان‌به‌پایان در انتقال' : 'Secure connection · TLS in transit'}</p>
+        </div>
+      </div>
     </div>`;
+
+  document.getElementById('login-lang')?.addEventListener('click', () => { NX.lang = NX.lang === 'fa' ? 'en' : 'fa'; saveState(); renderLogin(); });
   document.getElementById('login-form').addEventListener('submit', async e => {
     e.preventDefault();
     const errEl = document.getElementById('login-error');
     errEl.textContent = '';
     const submit = document.getElementById('login-submit');
+    const label = submit.querySelector('.btn-label');
     submit.disabled = true;
+    if (label) label.textContent = NX.lang === 'fa' ? 'در حال ورود…' : 'Signing in…';
     try {
       const res = await api('/auth/login', { method: 'POST', body: { email: document.getElementById('login-email').value.trim(), password: document.getElementById('login-password').value } });
       NX.token = res.token;
@@ -127,25 +240,20 @@ function renderLogin() {
       saveState();
       renderShell();
     } catch (err) {
-      errEl.textContent = NX.lang === 'fa' ? 'ورود ناموفق بود — ایمیل یا رمز عبور اشتباه است.' : 'Sign-in failed — check your credentials.';
-    } finally {
+      errEl.textContent = NX.lang === 'fa' ? 'ورود ناموفق بود — ایمیل یا رمز عبور را بررسی کنید.' : 'Sign-in failed — check your credentials.';
       submit.disabled = false;
+      if (label) label.textContent = t('login_btn');
     }
   });
 }
 
-function toggleLangLogin() {
-  NX.lang = NX.lang === 'fa' ? 'en' : 'fa';
-  saveState();
-  renderLogin();
-}
-
+/* Invite page: same split layout, accept flow */
 function renderInvitePage() {
   const appEl = document.getElementById('app');
-  document.documentElement.setAttribute('lang', NX.lang);
-  document.documentElement.setAttribute('dir', NX.lang === 'fa' ? 'rtl' : 'ltr');
+  applyLangDir();
+  applyTheme();
   appEl.innerHTML = viewInvite();
-  document.getElementById('invite-accept-form').addEventListener('submit', async e => {
+  document.getElementById('invite-accept-form')?.addEventListener('submit', async e => {
     e.preventDefault();
     const token = new URLSearchParams(window.location.search).get('invite');
     try {
@@ -170,49 +278,45 @@ function openCommandPalette() {
   el.innerHTML = `
     <div class="palette-backdrop" data-close></div>
     <div class="palette-box" role="dialog" aria-modal="true">
-      <input id="palette-input" class="input palette-input" autocomplete="off" placeholder="${esc(t('search'))} — ${NX.lang === 'fa' ? 'نام صفحه' : 'page name'}…">
+      <div class="palette-input-row">${icon('search', 17)}<input id="palette-input" class="palette-input" autocomplete="off" placeholder="${esc(t('search'))}…"><kbd>ESC</kbd></div>
       <div class="palette-list" id="palette-list"></div>
     </div>`;
   el.querySelector('[data-close]').addEventListener('click', () => el.remove());
-  document.body.appendChild(el);
   const input = el.querySelector('#palette-input');
   const list = el.querySelector('#palette-list');
   const renderMatches = q => {
     const query = q.trim().toLowerCase();
-    const matches = ROUTES.filter(r => !query || t(r.hash.slice(1)).toLowerCase().includes(query) || r.hash.includes(query));
-    list.innerHTML = matches.map(r => `<button class="palette-item" data-hash="${r.hash}">${icon(r.icon, 16)}<span>${esc(t(r.hash.slice(1)))}</span></button>`).join('') || `<div class="muted palette-empty">${esc(t('no_data'))}</div>`;
+    const matches = ROUTES.filter(r => !query || t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)).toLowerCase().includes(query) || r.hash.includes(query));
+    list.innerHTML = matches.map(r => `<button class="palette-item" data-hash="${r.hash}">${icon(r.icon, 17)}<span>${esc(t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)))}</span><kbd>${esc(r.hash)}</kbd></button>`).join('') || `<div class="muted palette-empty">${esc(t('no_data'))}</div>`;
     list.querySelectorAll('.palette-item').forEach(btn => btn.addEventListener('click', () => { el.remove(); navigate(btn.dataset.hash); }));
   };
   input.addEventListener('input', e => renderMatches(e.target.value));
-  input.addEventListener('keydown', e => { if (e.key === 'Escape') el.remove(); if (e.key === 'Enter') { const first = list.querySelector('.palette-item'); if (first) { el.remove(); navigate(first.dataset.hash); } } });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') el.remove();
+    if (e.key === 'Enter') { const first = list.querySelector('.palette-item'); if (first) { el.remove(); navigate(first.dataset.hash); } }
+  });
   renderMatches('');
+  document.body.appendChild(el);
   input.focus();
-}
-
-function openNotifications() { toast(NX.lang === 'fa' ? 'اعلان جدیدی نیست' : 'No new notifications'); }
-function shortcutsModal() { modal(NX.lang === 'fa' ? 'میان‌برها' : 'Shortcuts', '<p class="shortcuts"><kbd>Ctrl/⌘ K</kbd> — ' + (NX.lang === 'fa' ? 'پالت دستورات' : 'command palette') + '<br><kbd>Ctrl/⌘ /</kbd> — ' + (NX.lang === 'fa' ? 'جستجو' : 'search') + '</p>', null, t('confirm')); }
-function passwordModal() {
-  const current = NX.user;
-  if (!current) return;
-  modal(t('password'), `<form id="pwd-form" class="form-grid"><label class="wide">${esc(t('password'))}<input id="pwd-new" type="password" minlength="8" required></label></form>`, async () => {
-    try { await api(`/users/${current.id}/password`, { method: 'POST', body: { password: document.getElementById('pwd-new').value } }); toast(t('success')); }
-    catch (err) { toast(err.message, 'danger'); }
-  }, t('save'));
 }
 
 /* ---------------- Boot ---------------- */
 function boot() {
-  document.documentElement.setAttribute('data-theme', NX.theme);
+  applyTheme();
+  applyLangDir();
   if (new URLSearchParams(window.location.search).get('invite')) { renderInvitePage(); return; }
   if (!NX.token) { renderLogin(); return; }
   api('/auth/me').then(u => { NX.user = u; renderShell(); }).catch(() => { localStorage.removeItem('nexa.token'); NX.token = null; renderLogin(); });
 }
 
-window.addEventListener('hashchange', () => { if (document.getElementById('page-content')) route(); });
+window.addEventListener('hashchange', () => {
+  NX.route = window.location.hash || '#hub';
+  if (document.getElementById('page-content')) route();
+});
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openCommandPalette(); }
-  else if (mod && e.key === '/') { e.preventDefault(); openCommandPalette(); }
-  else if (e.key === 'Escape') { document.querySelectorAll('.palette, .modal').forEach(el => el.remove()); }
+  if (mod && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); if (NX.token) openCommandPalette(); }
+  else if (mod && e.key === '/') { e.preventDefault(); if (NX.token) openCommandPalette(); }
+  else if (e.key === 'Escape') { document.querySelectorAll('.palette, .modal, .notif-panel').forEach(el => el.classList.add('hidden')); document.querySelectorAll('.palette, .modal').forEach(el => el.remove()); }
 });
 document.addEventListener('DOMContentLoaded', boot);

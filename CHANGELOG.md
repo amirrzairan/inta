@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0] — 2026-12-08
+
+### Changed (full frontend rebuild — UI/UX only, backend untouched)
+- **Design system rewritten** for a dense, data-driven enterprise SaaS feel: dark-navy sidebar (#0f1b2e) with active-rail + section groups, compact topbar with breadcrumb / Ctrl+K search / production pill / notifications bell / user chip, bottom statusbar (version · API status · clock), 1px borders over shadows, tabular numerals, zebra tables, uppercase micro-labels.
+- **Login**: split-screen (brand panel with headline + feature points + domain badge, form panel) with loading state and language toggle; same split layout for the public invite flow.
+- **12 pages** rebuilt: dashboard (4 KPI cards with 7-day deltas + 30d reach area chart + channel health rail + activity + recent posts), hub (new — command center with live counters per section), inbox (3-pane: searchable/filterable conversation list, chat, contact detail panel; status transitions open/pending/closed; Ctrl+Enter-style reply), channels (KPI strip + dense table + sectioned add-channel modal), studio (composer with character counter + AI generate + publish-now/schedule toggle + **live preview** card + queue rail), schedule (real month calendar with per-day dots + agenda sidebar), automations (KPI strip + dense table), analytics (delta KPIs, bar chart, platform share donut, CSV export), team (dense table, invite, remove), settings (sectioned AI form + about/health card), profile (new — identity card, appearance: theme/language segmented controls, change password).
+- 40+ stroke SVG icons, FA/EN i18n expanded to ~120 keys (coverage-checked programmatically in both languages), charts remain dependency-free hand-made SVG.
+- Asset URLs carry `?v=1.2.0`; SPA HTML is `no-cache` (see 1.1.5).
+
+### Fixed
+- `renderShell()` shadowed the global `route()` with a local `const route` — authenticated boot crashed and the panel never rendered. Found via new headless-DOM smoke test (vm-based) that boots the SPA, logs in against a live server, and visits all 12 routes.
+
+### Verification
+- `node --check` on all three JS files; i18n key coverage (120/120 both langs); handler/id reference checks; headless boot smoke test: login OK, shell OK, all 12 routes render **and** load live API data without unhandled rejections.
+
 ## [1.1.5] — 2026-12-08
 
 ### Fixed

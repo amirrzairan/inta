@@ -1,4 +1,4 @@
-# ساختار کامل برنامه — Nexa Social Suite v1.1.0
+# ساختار کامل برنامه — Nexa Social Suite v1.2.0
 
 سند مرجع معماری: نمای کلی، درخت فایل‌ها، نقش هر ماژول، مدل داده، API، جریان‌های داده، فرانت‌اند، امنیت، استقرار و آمار کد. برای پرامپت بازتولید به [PROMPT.md](PROMPT.md) و برای استقرار به [DEPLOYMENT.md](DEPLOYMENT.md) مراجعه کنید.
 
@@ -7,7 +7,7 @@
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │  مرورگر — SPA تک‌صفحه‌ای (بدون build)                                        │
-│  index.html → core.js (i18n/کامپوننت/api) → views.js (10 صفحه) → app.js (پوسته/روت) │
+│  index.html → core.js (i18n/آیکون/API/نمودار) → views.js (12 صفحه) → app.js (پوسته/روت) │
 │  فونت/آیکون/نمودار همه داخلی (SVG دست‌ساز، بدون CDN)                           │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │ HTTPS · JWT (Bearer)
@@ -56,13 +56,16 @@ nexa/
 │   └── web/
 │       ├── index.html         پوسته HTML، فاوآیکون SVG، بارگذاری اسکریپت‌ها (بدون CDN)
 │       └── assets/
-│           ├── core.js        NX (state)، I18N (~۹۰ کلید × ۲ زبان)، esc()، api() با مدیریت 401،
-│           │                  toast/modal/copyText، فرمت اعداد/تاریخ، نمودارهای sparkline/area/donut
-│           ├── views.js       10 صفحه + ROUTES با hookهای load + مودال‌ها + صفحه دعوت
-│           ├── app.js         ROUTES runner، renderShell/renderNav/route/navigate، renderLogin،
-│           │                  command palette (Ctrl/Cmd+K)، میان‌برها، toggleTheme/Lang، boot()
-│           ├── app.css        دیزاین‌سیستم: متغیرهای تم ([data-theme])، RTL/LTR، گریدها، چت،
-│           │                  مودال/پالت/toast، login، media queries، prefers-reduced-motion
+│           ├── core.js        NX (state)، I18N (~۱۲۰ کلید × ۲ زبان)، icon() (۴۰+ SVG آیکون)، esc()،
+│           │                  api() با مدیریت 401، toast/modal/confirmModal/copyText، فرمت عدد/تاریخ،
+│           │                  نمودارها: sparkline/areaChart/barChart/hbar/donut
+│           ├── views.js       12 صفحه + ROUTES با hookهای load/after + مودال‌ها + صفحه دعوت
+│           ├── app.js         renderShell (سایدبار navy + topbar + statusbar)، route/navigate،
+│           │                  renderLogin (split-screen)، openCommandPalette (Ctrl/Cmd+K)،
+│           │                  پنل اعلان‌ها، unread badge سایدبار، میان‌برها، boot()
+│           ├── app.css        دیزاین‌سیستم enterprise: توکن‌های تم ([data-theme])، سایدبار navy،
+│           │                  KPIهای data-driven متراکم، جداول zebra، RTL/LTR، media queries،
+│           │                  prefers-reduced-motion
 │           └── brand/         logo.svg · logo-mono.svg · logo-512.png
 │
 ├── bridge/
@@ -195,17 +198,18 @@ UI: localStorage['nexa.token'] → هر درخواست: Authorization: Bearer
 ### ۶.۱ فایل‌ها و مسئولیت‌ها
 | فایل | محتوا |
 |---|---|
-| core.js | NX (state)، I18N (~۹۰ کلید × دو زبان)، `esc()`، `api()` با مدیریت 401، `toast/modal/copyText`، فرمت اعداد/تاریخ، `sparkline/areaChart/donut` |
-| views.js | `viewDashboard/loadDashboard` … `viewInbox/loadConversations/openConversation/sendReplyFromForm`، `viewAccounts/openAccountModal/testAccount`، `viewStudio/generatePost/createPost/loadCalendar`، `viewSchedule/loadSchedule`، `viewAutomations/openRuleModal/toggleRule/deleteRule`، `viewAnalytics/loadAnalytics`، `viewSettings/loadSettings/saveSettingsForm`، `viewTeam/openInviteLinkModal/loadTeam`، `viewInvite` + رجیستری `ROUTES` |
-| app.js | `renderShell/renderNav/route/navigate`، `renderLogin`، `toggleTheme/toggleLang`، `openCommandPalette` (Ctrl/Cmd+K)، میان‌برهای صفحه‌کلید، `boot()` |
+| core.js | NX (state)، I18N (~۱۲۰ کلید × دو زبان)، `ICONS`+`icon()`، `esc()`، `api()` با مدیریت 401، `toast/modal/confirmModal/copyText`، فرمت اعداد/تاریخ، `sparkline/areaChart/barChart/hbar/donut` |
+| views.js | `viewDashboard/loadDashboard` (KPI با دلتای ۷روزه) · `viewHub/loadHub` · `viewInbox/loadConversations/openConversation/setConversationStatus/sendReplyFromForm` (فیلتر/جستجو/پنل مخاطب) · `viewAccounts/loadAccounts/openAccountModal/testAccount/deleteAccount` · `viewStudio/generatePost/createPost/bindStudioPreview/loadScheduleSidebar` · `viewSchedule/loadSchedule/calNav/calToday/calSelect/calRender` (تقویم ماهانه) · `viewAutomations/loadAutomations/openRuleModal/toggleRule/deleteRule` · `viewAnalytics/loadAnalytics/exportAnalyticsCsv` · `viewTeam/loadTeam/openInviteLinkModal/removeMember` · `viewSettings/loadSettings/saveSettingsForm` · `viewProfile/changePasswordFromForm/setThemePref/setLangPref` · `viewInvite` + رجیستری `ROUTES` |
+| app.js | `renderShell/route/navigate/currentRoute/wirePageForms`، سایدبار + topbar + statusbar + پنل اعلان‌ها + unread badge، `renderLogin` (split-screen)، `openCommandPalette` (Ctrl/Cmd+K)، میان‌برها، `boot()` |
 
 ### ۶.۲ مسیرها (hash-based)
 گروه منو | مسیرها
 ---|---
-فضای کار | `#dashboard` · `#inbox`
-مدیریت محتوا | `#accounts` · `#studio` · `#schedule`
-رشد و خودکارسازی | `#automations` · `#analytics`
-مدیریت سامانه | `#team` · `#settings`
+نمای کلی | `#dashboard` · `#hub`
+عملیات | `#inbox` · `#accounts` · `#team`
+محتوا | `#studio` · `#schedule`
+رشد | `#automations` · `#analytics`
+سیستم | `#settings` · `#profile`
 ویژه | `/?invite=TOKEN` (صفحه تعیین رمز)
 
 ### ۶.۳ وضعیت UI
