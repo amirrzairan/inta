@@ -25,11 +25,19 @@ from .api_webhooks import handle_telegram, handle_instagram, handle_whatsapp, ha
 def _sync_owner_from_env() -> None:
     """One-time owner bootstrap driven by .env (NEXA_OWNER_RESET_ON_BOOT=1).
 
-    Lets an operator set the owner credentials from the server environment
-    without touching the database. It is intentionally explicit: without the
-    flag the function does nothing. Remove the flag (and ideally the
-    password) from .env after the first successful login.
+    Never throws: a bootstrap hook must not take the whole app down.
     """
+    try:
+        _sync_owner_from_env_inner()
+    except Exception:
+        import logging
+
+        logging.getLogger("nexa").exception("Owner bootstrap failed — continuing boot without it")
+
+
+def _sync_owner_from_env_inner() -> None:
+
+    """Inner implementation (callers use _sync_owner_from_env, which never throws)."""
     if os.environ.get("NEXA_OWNER_RESET_ON_BOOT") != "1":
         return
     import logging
@@ -128,7 +136,8 @@ async def root_health():
 async def spa_fallback(request: Request):
     html_file = WEB_DIR / "index.html"
     if html_file.exists():
-        return FileResponse(html_file)
+        # HTML must always be revalidated so browsers pick up new asset ?v= URLs
+        return FileResponse(html_file, headers={"Cache-Control": "no-cache"})
     return HTMLResponse(
         "<html><body><h1>Nexa Social Suite</h1><p>API server running. SPA assets missing.</p></body></html>"
     )

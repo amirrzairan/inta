@@ -1,6 +1,6 @@
 # Nexa Social Suite — مرجع استقرار و API
 
-> آخرین بروزرسانی: v1.1.0 · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
+> آخرین بروزرسانی: v1.1.5 · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
 
 ## ۰) پیش‌نیازها
 
@@ -231,8 +231,10 @@ sudo systemctl restart nexa
 |---|---|---|
 | nginx.service is not active, cannot reload | nginx تازه نصب شده یا نیفتاده | از v1.1.1 نصب‌کننده خودش `enable --now nginx` می‌زند؛ روی نسخه‌های قدیمی‌تر: `sudo systemctl start nginx && sudo ./install.sh ...` |
 | Some challenges have failed (certbot) | دامنهٔ پِلیس‌هولدر (مثلاً `yourdomain.com`) یا DNS دامنهٔ شما به این سرور اشاره نمی‌کند | `dig +short A insta.amirrezasalehi.ir` را با `curl https://api.ipify.org` مقایسه کنید؛ v1.1.2 دامنه‌های پِلیس‌هولدر را رد و DNS را چک می‌کند |
-| 502 Bad Gateway | اپ نیفتاده | `systemctl status nexa` → `journalctl -u nexa -n 50` |
-| لاگین خطای 401 | رمز عوض شده یا دیتابیس تازه | اگر admin ندارید: `sqlite3 data/nexa.db "select email,role from users"` |
+| 502 Bad Gateway | اپ نیفتاده (مثلاً سرویس بعد از تغییر `.env` ریست نشده یا کراش کرده) | `sudo systemctl status nexa` → `journalctl -u nexa -n 50 --no-pager` — از v1.1.5 بوت‌استرپ مالک هرگز اپ را نمی‌خواباند؛ با این حال اگر سرویس خطا دارد، لاگ را بفرستید |
+| «ورود» هیچ کاری نمی‌کند / دکمه بی‌اثر است | کش مرورگر فایل‌های قدیمی `/assets/` را نگه داشته (immutable) | Ctrl+Shift+R (یا تب ناشناس) امتحان کنید. از v1.1.5 آدرس‌های assets با `?v=` نسخه می‌خورند و خودِ HTML با `no-cache` سرو می‌شود؛ حداقل یک‌بار کش مرورگر را خالی کنید |
+| صفحهٔ ورود می‌آید ولی بعد از زدن دکمه هیچ اتفاقی نمی‌افتد و خطایی هم نمی‌بینید | اپ پشت nginx نیفتاده ولی صفحه از کش قدیمی لود شده — یا درخواست `/api/auth/login` به ۵۰۲ می‌خورد | کنسول مرورگر (F12 → Console) را باز کنید و خط را بفرستید؛ و این را روی سرور: `curl -s http://127.0.0.1:8080/healthz` و `journalctl -u nexa -n 50 --no-pager` |
+| لاگین خطای 401 | رمز عوض شده یا دیتابیس تازه | اگر admin ندارید: `sqlite3 data/nexa.db "select email,role from users"` — رمز را با `sudo ./scripts/reset-admin.sh <email>` ریست کنید |
 | وبهوک تلگرام نمی‌رسد | URL/secret اشتباه یا فایروال | `getWebhookInfo` تلگرام را چک کنید؛ 443 باز باشد |
 | مدیا آپلود 413 | Nginx یا اپ | هر دو ۳۰MB تنظیم شده‌اند؛ فایل بزرگتر رد می‌شود |
 | پست‌های زمان‌بندی‌شده منتشر نمی‌شوند | Scheduler | `journalctl -u nexa` برای `run_due_posts` خطاها را ببینید |

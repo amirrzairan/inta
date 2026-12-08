@@ -77,5 +77,16 @@ finally:
     db.close()
 PY
 
+echo "==> Securing database ownership (service user)"
+SERVICE_USER="${NEXA_SERVICE_USER:-nexa}"
+DB_DIR="$(dirname "$DB_PATH")"
+if id "$SERVICE_USER" >/dev/null 2>&1; then
+  chown "$SERVICE_USER":"$SERVICE_USER" "$DB_PATH" 2>/dev/null || true
+  for f in "$DB_PATH-wal" "$DB_PATH-shm" "$DB_PATH-journal"; do
+    [ -f "$f" ] && chown "$SERVICE_USER":"$SERVICE_USER" "$f" || true
+  done
+  chmod 660 "$DB_PATH" 2>/dev/null || true
+fi
+
 echo "==> Restarting nexa service"
 systemctl restart nexa 2>/dev/null || echo "(nexa service restart skipped — not managed by systemd here)"

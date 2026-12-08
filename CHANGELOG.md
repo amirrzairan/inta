@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.5] — 2026-12-08
+
+### Fixed
+- Owner bootstrap can no longer crash app boot: `_sync_owner_from_env` failure (bad `.env`, unreadable DB, schema drift) is caught and logged; the app always starts.
+- Login email is normalized (`strip` + `lower`) server-side; the UI already trimmed.
+- Static assets are cache-busted (`?v=<version>` on CSS/JS in `index.html`) and the SPA HTML is served with `Cache-Control: no-cache` — releases no longer risk users running a stale 7-day `immutable` asset mix where the login form silently does nothing. Hard refresh (Ctrl+Shift+R) once after upgrade.
+- `scripts/reset-admin.sh`: DB file (and WAL/SHM sidecars) re-owned to the `nexa` service user with `chmod 660` after the root-run reset, so the service never ends up unable to read/write its own database.
+
+### Troubleshooting
+- `docs/DEPLOYMENT.md` §8 gains rows for "login button does nothing" (hard refresh + missing/502 app) and unreachable-service diagnostics (`curl 127.0.0.1:8080/healthz`, `journalctl -u nexa`).
+
 ## [1.1.4] — 2026-12-08
 
 ### Added
