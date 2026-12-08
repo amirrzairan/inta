@@ -5,7 +5,7 @@
 > مدیریت حرفه‌ای شبکه‌های اجتماعی — اینستاگرام، واتساپ و تلگرام — در یک پنل Self-hosted.
 > FastAPI + SQLAlchemy + SPA بدون build · تم دارک/لایت · RTL فارسی/انگلیسی · اتوماسیون هوشمند AI
 
-![version](https://img.shields.io/badge/version-1.5.0-indigo)
+![version](https://img.shields.io/badge/version-1.6.0-indigo)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 
@@ -15,11 +15,19 @@
 
 > 🌐 **آدرس نمونه ( production واقعی):** [https://insta.amirrezasalehi.ir/](https://insta.amirrezasalehi.ir/)
 
-## جدید در v1.5.0 — ویرایش کانال‌ها + داشبورد بهتر
+## جدید در v1.6.0 — پیام ورودی از همهٔ پیام‌رسان‌ها + تاریخ شمسی
+
+- **Inbound یکپارچه**: فیسبوک (Messenger) و اسلاک (Events API با امضای HMAC) اضافه شدند؛ تلگرام/اینستاگرام/واتساپ/فیسبوک/اسلاک/ایرانی (bridge) و **دیسکورد** از طریق `bridge/discord_relay.py` (companion با Gateway) همگی به اینباکس وصل می‌شوند و automation اجرا می‌شود.
+- **اعلان لحظه‌ای پیام جدید**: toast با نام پلتفرم + Notification مرورگر + رفرش زندهٔ اینباکس + badge روی عنوان تب؛ **لوگوی هر پیام‌رسان کنار آواتار** در لیست مکالمات، پنل مخاطب و هدر چت.
+- **تاریخ شمسی (تقویم جلالی)** در همه‌جا — شامل بازنویسی کامل گرید تقویم زمان‌بندی به Solar Hijri (هفته از شنبه).
+
+<details><summary>اگر از v1.5.0 به بالا می‌آی…</summary>
 
 - **ویرایش کانال** در صفحهٔ کانال‌ها: عنوان/هندل/external_id/bridge_url قابل ویرایش — توکن ذخیره‌شده هرگز نمایش داده نمی‌شود و فیلد خالی یعنی «بدون تغییر».
 - **خلاصهٔ امروز** روی داشبورد (منتشرشدهٔ امروز · صف زمان‌بندی · پیام خوانده‌نشده · ریچ آخرین روز) + دکمهٔ به‌روزرسانی دستی.
 - **اسپارک‌لاین ۱۴ نقطه‌ای** در KPI های دنبال‌کننده/ریچ/تعامل + کارت onboarding وقتی هنوز کانالی متصل نشده است.
+
+</details>
 
 <details><summary>اگر از v1.4.0 به بالا می‌آی…</summary>
 

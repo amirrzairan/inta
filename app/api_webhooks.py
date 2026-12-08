@@ -54,6 +54,46 @@ def _upsert_contact_conversation(
     return contact, conv
 
 
+def _process_inbound(db: Session, account: Account, platform: str, external_id: str, name: str, username: str, text: str) -> None:
+    """Shared inbound path: persist message, fire automation rules / AI reply.
+
+    Every webhook handler funnels here so behaviour is identical across platforms.
+    """
+    contact, conv = _upsert_contact_conversation(
+        db, account, platform, external_id, name, username, ""
+    )
+    db.add(Message(
+        conversation_id=conv.id, direction="in", author=name or username or external_id,
+        body=text, kind="text", created_at=utcnow()
+    ))
+    conv.last_snippet = text[:120]
+    conv.last_message_at = utcnow()
+    db.commit()
+
+    rule = match_rules(db, account.id, text, "keyword")
+    reply = None
+    if rule:
+        reply = rule.reply
+        record_automation_hit(db, rule)
+    elif "سلام" in text or "سلام" in text.lower():
+        reply = welcome_text(db)
+    else:
+        reply = ai_reply(db, text, context=f"{platform} chat {external_id}")
+
+    if reply:
+        connector = for_account(account)
+        res = connector.send(external_id, reply)
+        db.add(Message(
+            conversation_id=conv.id, direction="out", author=account.handle,
+            body=reply, kind="automation", meta={"ok": res.ok, "detail": res.detail},
+            created_at=utcnow()
+        ))
+        conv.last_snippet = reply[:120]
+        conv.last_message_at = utcnow()
+        db.commit()
+        log_activity(db, account.handle, "webhook.reply", f"{platform} {external_id} → {res.ok}", "success" if res.ok else "warning")
+
+
 def handle_telegram(request: Request, account: Account, payload: dict) -> dict:
     """Telegram webhook payload handler."""
     db = SessionLocal()
@@ -68,43 +108,7 @@ def handle_telegram(request: Request, account: Account, payload: dict) -> dict:
         username = user.get("username", "")
         text = message.get("text", "")
 
-        contact, conv = _upsert_contact_conversation(
-            db, account, "telegram", external_id, name, username, ""
-        )
-
-        db.add(Message(
-            conversation_id=conv.id, direction="in", author=name or username,
-            body=text, kind="text", created_at=utcnow()
-        ))
-        db.commit()
-        conv.last_snippet = text[:120]
-        db.commit()
-
-        # Automation
-        rule = match_rules(db, account.id, text, "keyword")
-        reply = None
-        if rule:
-            reply = rule.reply
-            record_automation_hit(db, rule)
-        elif "سلام" in text or "سلام" in text.lower():
-            reply = welcome_text(db)
-        else:
-            reply = ai_reply(db, text, context=f"Telegram chat {external_id}")
-
-        if reply:
-            connector = for_account(account)
-            res = connector.send(external_id, reply)
-            db.add(Message(
-                conversation_id=conv.id, direction="out", author=account.handle,
-                body=reply, kind="automation", meta={"ok": res.ok, "detail": res.detail},
-                created_at=utcnow()
-            ))
-            db.commit()
-            conv.last_snippet = reply[:120]
-            conv.last_message_at = utcnow()
-            db.commit()
-            log_activity(db, account.handle, "webhook.reply", f"Telegram {external_id} → {res.ok}", "success" if res.ok else "warning")
-
+        _process_inbound(db, account, "telegram", external_id, name, username, text)
         return {"ok": True}
     finally:
         db.close()
@@ -112,9 +116,12 @@ def handle_telegram(request: Request, account: Account, payload: dict) -> dict:
 
 def verify_meta_signature(request: Request, payload: bytes, signature: str) -> bool:
     """Verify Meta (Instagram/WhatsApp) signature using HMAC-SHA256."""
-    secret = request.app.state.meta_secret if hasattr(request.app, "state") else ""
+    try:
+        secret = getattr(request.app.state, "meta_secret", "")
+    except Exception:
+        secret = ""
     if not secret:
-        return True  # fallback for demo
+        return True  # demo fallback: verification disabled unless META_WEBHOOK_SECRET is configured
     expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature.replace("sha256=", ""))
 
@@ -131,42 +138,7 @@ def handle_instagram(request: Request, account: Account, payload: dict) -> dict:
         if not sender or not text:
             return {"ok": True}
 
-        contact, conv = _upsert_contact_conversation(
-            db, account, "instagram", sender, "", "", ""
-        )
-
-        db.add(Message(
-            conversation_id=conv.id, direction="in", author=sender,
-            body=text, kind="text", created_at=utcnow()
-        ))
-        db.commit()
-        conv.last_snippet = text[:120]
-        db.commit()
-
-        rule = match_rules(db, account.id, text, "keyword")
-        reply = None
-        if rule:
-            reply = rule.reply
-            record_automation_hit(db, rule)
-        elif "سلام" in text or "سلام" in text.lower():
-            reply = welcome_text(db)
-        else:
-            reply = ai_reply(db, text, context=f"Instagram chat {sender}")
-
-        if reply:
-            connector = for_account(account)
-            res = connector.send(sender, reply)
-            db.add(Message(
-                conversation_id=conv.id, direction="out", author=account.handle,
-                body=reply, kind="automation", meta={"ok": res.ok, "detail": res.detail},
-                created_at=utcnow()
-            ))
-            db.commit()
-            conv.last_snippet = reply[:120]
-            conv.last_message_at = utcnow()
-            db.commit()
-            log_activity(db, account.handle, "webhook.reply", f"Instagram {sender} → {res.ok}", "success" if res.ok else "warning")
-
+        _process_inbound(db, account, "instagram", sender, "", "", text)
         return {"ok": True}
     finally:
         db.close()
@@ -188,42 +160,7 @@ def handle_whatsapp(request: Request, account: Account, payload: dict) -> dict:
         if not sender or not text:
             return {"ok": True}
 
-        contact, conv = _upsert_contact_conversation(
-            db, account, "whatsapp", sender, "", "", ""
-        )
-
-        db.add(Message(
-            conversation_id=conv.id, direction="in", author=sender,
-            body=text, kind="text", created_at=utcnow()
-        ))
-        db.commit()
-        conv.last_snippet = text[:120]
-        db.commit()
-
-        rule = match_rules(db, account.id, text, "keyword")
-        reply = None
-        if rule:
-            reply = rule.reply
-            record_automation_hit(db, rule)
-        elif "سلام" in text or "سلام" in text.lower():
-            reply = welcome_text(db)
-        else:
-            reply = ai_reply(db, text, context=f"WhatsApp chat {sender}")
-
-        if reply:
-            connector = for_account(account)
-            res = connector.send(sender, reply)
-            db.add(Message(
-                conversation_id=conv.id, direction="out", author=account.handle,
-                body=reply, kind="automation", meta={"ok": res.ok, "detail": res.detail},
-                created_at=utcnow()
-            ))
-            db.commit()
-            conv.last_snippet = reply[:120]
-            conv.last_message_at = utcnow()
-            db.commit()
-            log_activity(db, account.handle, "webhook.reply", f"WhatsApp {sender} → {res.ok}", "success" if res.ok else "warning")
-
+        _process_inbound(db, account, "whatsapp", sender, "", "", text)
         return {"ok": True}
     finally:
         db.close()
@@ -236,45 +173,63 @@ def handle_bridge(request: Request, account: Account, payload: dict) -> dict:
         platform = payload.get("platform", "unknown")
         external_id = payload.get("from", "")
         text = payload.get("text", "")
+        author = str(payload.get("author", "") or "")
         if not external_id or not text:
             return {"ok": True}
 
-        contact, conv = _upsert_contact_conversation(
-            db, account, platform, external_id, "", "", ""
-        )
-
-        db.add(Message(
-            conversation_id=conv.id, direction="in", author=external_id,
-            body=text, kind="text", created_at=utcnow()
-        ))
-        db.commit()
-        conv.last_snippet = text[:120]
-        db.commit()
-
-        rule = match_rules(db, account.id, text, "keyword")
-        reply = None
-        if rule:
-            reply = rule.reply
-            record_automation_hit(db, rule)
-        elif "سلام" in text or "سلام" in text.lower():
-            reply = welcome_text(db)
-        else:
-            reply = ai_reply(db, text, context=f"Bridge {platform} {external_id}")
-
-        if reply:
-            connector = for_account(account)
-            res = connector.send(external_id, reply)
-            db.add(Message(
-                conversation_id=conv.id, direction="out", author=account.handle,
-                body=reply, kind="automation", meta={"ok": res.ok, "detail": res.detail},
-                created_at=utcnow()
-            ))
-            db.commit()
-            conv.last_snippet = reply[:120]
-            conv.last_message_at = utcnow()
-            db.commit()
-            log_activity(db, account.handle, "webhook.reply", f"Bridge {platform} {external_id} → {res.ok}", "success" if res.ok else "warning")
-
+        _process_inbound(db, account, platform, external_id, author, author, text)
         return {"ok": True}
     finally:
         db.close()
+
+
+def handle_facebook(request: Request, account: Account, payload: dict) -> dict:
+    """Facebook Messenger (Pages API) webhook handler."""
+    db = SessionLocal()
+    try:
+        for entry in payload.get("entry", []):
+            for msg_ev in entry.get("messaging", []):
+                sender = (msg_ev.get("sender") or {}).get("id", "")
+                message = msg_ev.get("message") or {}
+                if message.get("is_echo"):
+                    continue  # skip our own outbound echoes
+                text = (message.get("text") or "").strip()
+                if sender and text:
+                    _process_inbound(db, account, "facebook", sender, "", "", text)
+        return {"ok": True}
+    finally:
+        db.close()
+
+
+def handle_slack(request: Request, account: Account, payload: dict) -> dict:
+    """Slack Events API handler (url_verification is answered in the route)."""
+    db = SessionLocal()
+    try:
+        event = payload.get("event") or {}
+        if event.get("type") != "message":
+            return {"ok": True}
+        if event.get("bot_id") or event.get("subtype"):  # ignore bots and edits/joins
+            return {"ok": True}
+        text = (event.get("text") or "").strip()
+        channel = event.get("channel", "")
+        user = event.get("user", "")
+        if channel and text:
+            _process_inbound(db, account, "slack", channel, user, user, text)
+        return {"ok": True}
+    finally:
+        db.close()
+
+
+def verify_slack_signature(secret: str, timestamp: str, body: bytes, signature: str) -> bool:
+    """Slack signing-secret verification (v0 HMAC-SHA256, 5-minute tolerance)."""
+    import time
+
+    try:
+        ts = int(timestamp)
+    except (TypeError, ValueError):
+        return False
+    if abs(time.time() - ts) > 300:
+        return False
+    base = f"v0:{timestamp}:{body.decode('utf-8', 'replace')}".encode()
+    digest = hmac.new(secret.encode(), base, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(f"v0={digest}", signature or "")

@@ -46,6 +46,22 @@
 3. در «افزودن کانال»، **Mode = Bridge** انتخاب کنید و `bridge_url` و `bridge_token` را وارد کنید.
 4. دکمهٔ **«تست»** اتصال را بررسی می‌کند؛ **«ارسال پیام آزمایشی»** یک پیام واقعی می‌فرستد تا قبل از اتصال خودکار مطمئن شوید.
 
+## دریافت پیام (Inbound) — صندوق پیام یکپارچه
+
+ARST از طریق Webhook پیام ورودی را ثبت می‌کند، automation را اجرا می‌کند و در اینباکس نشان می‌دهد. در UI، کنار آواتار هر مکالمه **لوگوی همان پیام‌رسان** نمایش داده می‌شود و با هر پیام جدید، badge در سایدبار/عنوان تب/اعلان مرورگر به‌روز می‌شود (پولینگ ۲۰ ثانیه‌ای؛ با بازگشت به تب هم چک می‌شود).
+
+| پلتفرم | مسیر دریافت | نکته |
+|---|---|---|
+| تلگرام | `POST /api/webhooks/telegram/{token}` | `setWebhook` به همین آدرس؛ هدر `X-Telegram-Bot-Api-Secret-Token` اگر `TELEGRAM_WEBHOOK_SECRET` ست باشد |
+| اینستاگرام | `POST /api/webhooks/meta` (`object: instagram`) | نیازمند App Review برای `instagram_manage_messages` |
+| واتساپ | `POST /api/webhooks/meta` (`object: whatsapp_business_account`) | توکن System User دائمی |
+| فیسبوک | `POST /api/webhooks/meta` (`object: page`) | توکن صفحه؛ اپ در حالت Live |
+| اسلاک | `POST /api/webhooks/slack` (Events API + `url_verification`) | اگر `SLACK_SIGNING_SECRET` ست باشد، HMAC اجباری است |
+| دیسکورد | `bridge/discord_relay.py` ← `POST /api/webhooks/relay/{bridge_token}` | آداپتر companion برای Gateway (دیسکورد webhook معمولی ندارد)؛ همان مانیفست‌های DMs/mentions |
+| ایرانی (بله/روبیکا/ایتا/سروش) | `POST /api/webhooks/bridge/{bridge_token}` | از طریق bridge محلی |
+
+امضای Meta (HMAC-SHA256) وقتی `META_WEBHOOK_SECRET` ست باشد اجباری است؛ در نبود آن، وبهوک در حالت demo بدون اعتبارسنجی امضا کار می‌کند و در لاگ هشدار می‌دهد. هیچ secret پیش‌فرضی در کد نیست.
+
 ## تست اتصال
 بعد از ثبت هر کانال، از ستون عملیات‌ها **«تست»** (بررسی credential) و در صورت نیاز **«ارسال پیام آزمایشی»** را بزنید. نتیجه در «فعالیت‌های اخیر» هم ثبت می‌شود.
 

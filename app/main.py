@@ -19,7 +19,7 @@ from .api_accounts import router as accounts_router
 from .api_inbox import router as inbox_router
 from .api_content import router as content_router
 from fastapi.concurrency import run_in_threadpool
-from .api_webhooks import handle_telegram, handle_instagram, handle_whatsapp, handle_bridge, verify_meta_signature
+from .api_webhooks import handle_telegram, handle_instagram, handle_whatsapp, handle_facebook, handle_slack, handle_bridge, verify_meta_signature, verify_slack_signature
 
 
 def _sync_owner_from_env() -> None:
@@ -91,13 +91,15 @@ async def lifespan(app: FastAPI):
     _sync_owner_from_env()
     scheduler = start_scheduler()
     app.state.scheduler = scheduler
-    app.state.meta_secret = os.environ.get("META_WEBHOOK_SECRET", "nexa_demo_secret")
+    app.state.meta_secret = os.environ.get("META_WEBHOOK_SECRET", "")
+    if not app.state.meta_secret:
+        print("[webhooks] META_WEBHOOK_SECRET not set — Meta webhook signature verification is DISABLED (demo mode). Set it in .env for production.")
     yield
     # Shutdown
     stop_scheduler()
 
 
-app = FastAPI(title="ARST API", version="1.5.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="1.6.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [
@@ -181,7 +183,9 @@ async def webhook_meta_verify(request: Request):
     import os
 
     params = request.query_params
-    verify_token = os.environ.get("META_VERIFY_TOKEN", "nexa_verify_token")
+    verify_token = os.environ.get("META_VERIFY_TOKEN", "")
+    if not verify_token:
+        raise HTTPException(status_code=503, detail="META_VERIFY_TOKEN is not configured on the server")
     if params.get("hub.mode") == "subscribe" and params.get("hub.verify_token") == verify_token:
         from fastapi.responses import PlainTextResponse
 
@@ -199,9 +203,9 @@ async def webhook_meta(request: Request):
     object_type = data.get("object", "")
     entry = data.get("entry", [{}])[0]
     platform = entry.get("field", "")
-    # Fallback: instagram/whatsapp events differ; route by object type too.
+    # Fallback: instagram/whatsapp/facebook events differ; route by object type too.
     if not platform:
-        platform = "instagram" if object_type == "instagram" else ("whatsapp" if object_type == "whatsapp_business_account" else "")
+        platform = {"instagram": "instagram", "whatsapp_business_account": "whatsapp", "page": "facebook"}.get(object_type, "")
     from .db import SessionLocal, Account
 
     db = SessionLocal()
@@ -213,7 +217,75 @@ async def webhook_meta(request: Request):
         return await run_in_threadpool(handle_instagram, request, account, data)
     elif platform == "whatsapp":
         return await run_in_threadpool(handle_whatsapp, request, account, data)
+    elif platform == "facebook":
+        return await run_in_threadpool(handle_facebook, request, account, data)
     return {"ok": True}
+
+
+@app.post("/api/webhooks/slack")
+async def webhook_slack(request: Request):
+    """Slack Events API: url_verification challenge + message events (HMAC-verified when SLACK_SIGNING_SECRET is set)."""
+    import os
+    from fastapi.responses import JSONResponse, PlainTextResponse
+
+    payload_bytes = await request.body()
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+
+    # One-time URL verification handshake
+    if data.get("type") == "url_verification":
+        return PlainTextResponse(str(data.get("challenge", "")))
+
+    secret = os.environ.get("SLACK_SIGNING_SECRET", "")
+    if secret:
+        ts = request.headers.get("X-Slack-Request-Timestamp", "")
+        sig = request.headers.get("X-Slack-Signature", "")
+        if not verify_slack_signature(secret, ts, payload_bytes, sig):
+            raise HTTPException(status_code=403, detail="Invalid Slack signature")
+
+    if data.get("type") != "event_callback":
+        return {"ok": True}
+
+    from .db import SessionLocal, Account
+
+    db = SessionLocal()
+    account = db.query(Account).filter(Account.platform == "slack").first()
+    db.close()
+    if not account:
+        return {"ok": True}
+    return await run_in_threadpool(handle_slack, request, account, data)
+
+
+@app.post("/api/webhooks/relay/{token}")
+async def webhook_relay(token: str, request: Request):
+    """Generic authenticated relay for companion bots (e.g. the Discord gateway adapter in bridge/).
+
+    Any account whose decrypted bridge_token matches {token} may push inbound messages;
+    routing/automation are identical to the bridge path. Returns 403 on mismatch.
+    """
+    payload = await request.json()
+    from .db import SessionLocal, Account
+    from .config import decrypt
+
+    db = SessionLocal()
+    try:
+        account = None
+        for a in db.query(Account).all():
+            if not a.bridge_token or not token:
+                continue
+            try:
+                if (decrypt(a.bridge_token) or "") == token:
+                    account = a
+                    break
+            except Exception:
+                continue
+    finally:
+        db.close()
+    if not account:
+        raise HTTPException(status_code=403, detail="Invalid relay token")
+    return await run_in_threadpool(handle_bridge, request, account, payload)
 
 
 @app.post("/api/webhooks/bridge/{token}")

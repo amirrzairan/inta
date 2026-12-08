@@ -1,7 +1,7 @@
 /* ARST — Core: state · i18n · icons · API · charts · helpers */
 'use strict';
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 
 const NX = {
   lang: localStorage.getItem('nexa.lang') || 'fa',
@@ -171,6 +171,8 @@ const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
   instagram: '<rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/>',
+  telegram: '<path d="M21 3 3 10.6c-1 .4-.9 1.8.1 2.1l4.6 1.5 2 6.2c.3.9 1.5 1.1 2.2.4l2.7-2.8 4.6 3.4c.8.6 2 .2 2.2-.8L23 4.4C23.3 3.3 22.2 2.5 21 3z"/><path d="M8.2 14.6 16 7.4"/>',
+  whatsapp: '<path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.7-1.2A9 9 0 1 0 12 3z"/><path d="M9.5 9.3c.4 2.4 2.8 4.6 5.1 5.1l.9-1c.3-.4.9-.6 1.3-.3l1 .8c.4.3.5.9.2 1.3-.7 1-2 1.5-3.3 1-2.6-.9-5.5-3.8-6.4-6.4-.4-1.2 0-2.4 1-3 .4-.3 1-.2 1.3.2l.8 1c.3.4.2 1-.3 1.3l-1 1z"/>',
   facebook: '<path d="M15 3h-2a4 4 0 0 0-4 4v3H6v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
   discord: '<path d="M5 8.5C7.5 6.8 10 6 12 6s4.5.8 7 2.5c1.2 1.9 1.8 4 1.9 6.1-1.6 1.3-3.3 2.1-5.2 2.4l-.8-1.6c1.3-.4 2.4-1.1 3.2-2-2-.8-4.4-.8-7.2-.8s-5.2.2-7.2.8c.8.9 1.9 1.6 3.2 2L6.9 17c-1.9-.3-3.6-1.1-5.2-2.4.1-2.1.7-4.2 1.9-6.1z"/><circle cx="9.5" cy="13.2" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13.2" r="1" fill="currentColor" stroke="none"/>',
   slack: '<path d="M9 4a2 2 0 0 0-2 2v3h6V6a2 2 0 0 0-2-2H9z"/><path d="M9 12H4a2 2 0 0 0 0 4h5z"/><path d="M15 20a2 2 0 0 0 2-2v-3h-6v6a2 2 0 0 0 2 2h2z"/><path d="M15 12h5a2 2 0 0 0 0-4h-5z"/>',
@@ -260,7 +262,7 @@ function toast(msg, type = 'success') {
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
   el.setAttribute('role', 'status');
-  el.innerHTML = `<span class="toast-icon">${icon(type === 'danger' ? 'alert' : type === 'warning' ? 'alert' : 'check_circle', 16)}</span><span>${esc(msg)}</span>`;
+  el.innerHTML = `<span class="toast-icon">${icon(type === 'danger' ? 'alert' : type === 'warning' ? 'alert' : type === 'info' ? 'info' : 'check_circle', 16)}</span><span>${esc(msg)}</span>`;
   document.body.appendChild(el);
   setTimeout(() => { el.classList.add('leaving'); setTimeout(() => el.remove(), 200); }, 3600);
 }
