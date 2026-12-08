@@ -1,11 +1,12 @@
-/* Nexa Social Suite — Core: state · i18n · icons · API · charts · helpers */
+/* ARST — Core: state · i18n · icons · API · charts · helpers */
 'use strict';
 
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 
 const NX = {
   lang: localStorage.getItem('nexa.lang') || 'fa',
   theme: localStorage.getItem('nexa.theme') || 'light',
+  accent: localStorage.getItem('nexa.accent') || 'indigo',
   user: null,
   token: localStorage.getItem('nexa.token') || null,
   route: window.location.hash || '#hub',
@@ -58,6 +59,7 @@ const I18N = {
     register_title: 'ساخت حساب', register_sub: 'بعد از ساخت حساب، فوراً وارد پنل می‌شوید.',
     register_btn: 'ساخت حساب و ورود', register_note: 'حساب جدید با نقش «کاربر» ساخته می‌شود؛ دسترسی مدیریت کانال ندارد.',
     have_account: 'قبلاً حساب ساخته‌اید؟ ورود', no_account: 'حساب ندارید؟ ثبت‌نام',
+    instagram: 'پیش‌نمایش اینستاگرام',
   },
   en: {
     dashboard: 'Dashboard', hub: 'Operations Hub', inbox: 'Inbox', accounts: 'Channels', studio: 'Studio',
@@ -101,6 +103,7 @@ const I18N = {
     register_title: 'Create your account', register_sub: 'You will be signed in right away.',
     register_btn: 'Create account & sign in', register_note: 'New accounts get the member role — no channel-admin access.',
     have_account: 'Already have an account? Sign in', no_account: "No account? Create one",
+    instagram: 'Instagram preview',
   }
 };
 
@@ -166,7 +169,17 @@ const ICONS = {
   at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 11.91a16 16 0 0 0 6 6l3.27-1.27a2 2 0 0 1 2.11.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>'
+  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  instagram: '<rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/>',
+  facebook: '<path d="M15 3h-2a4 4 0 0 0-4 4v3H6v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
+  discord: '<path d="M5 8.5C7.5 6.8 10 6 12 6s4.5.8 7 2.5c1.2 1.9 1.8 4 1.9 6.1-1.6 1.3-3.3 2.1-5.2 2.4l-.8-1.6c1.3-.4 2.4-1.1 3.2-2-2-.8-4.4-.8-7.2-.8s-5.2.2-7.2.8c.8.9 1.9 1.6 3.2 2L6.9 17c-1.9-.3-3.6-1.1-5.2-2.4.1-2.1.7-4.2 1.9-6.1z"/><circle cx="9.5" cy="13.2" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13.2" r="1" fill="currentColor" stroke="none"/>',
+  slack: '<path d="M9 4a2 2 0 0 0-2 2v3h6V6a2 2 0 0 0-2-2H9z"/><path d="M9 12H4a2 2 0 0 0 0 4h5z"/><path d="M15 20a2 2 0 0 0 2-2v-3h-6v6a2 2 0 0 0 2 2h2z"/><path d="M15 12h5a2 2 0 0 0 0-4h-5z"/>',
+  'grid-3': '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  film: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M7 6v12M12 6v12M17 6v12"/>',
+  'user-tag': '<circle cx="10" cy="8" r="3.4"/><path d="M4.5 20c.8-3.6 2.9-5.4 5.5-5.4s4.7 1.8 5.5 5.4"/><path d="M15.5 4.5h5v5"/><path d="M20.5 4.5 17 8"/>',
+  'more-horizontal': '<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  lock: '<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  wifi: '<path d="M2 9.5C6 5.6 9 4 12 4s6 1.6 10 5.5"/><path d="M5.5 13c2.9-2.6 4.4-3.6 6.5-3.6s3.6 1 6.5 3.6"/><path d="M9 16.5c1.6-1.4 2.2-1.8 3-1.8s1.4.4 3 1.8"/><circle cx="12" cy="19.4" r="1" fill="currentColor" stroke="none"/>'
 };
 
 function icon(name, size = 18) {
@@ -174,7 +187,7 @@ function icon(name, size = 18) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
-const LOGO = `<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="11" fill="#4f46e5"/><rect x="2" y="2" width="44" height="44" rx="11" fill="url(#g)" fill-opacity="0.35"/><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M14 30V18l10 12 10-12v12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const LOGO = `<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><defs><linearGradient id="alg" x1="4" y1="2" x2="44" y2="46"><stop offset="0" stop-color="#818cf8"/><stop offset=".42" stop-color="#6366f1"/><stop offset="1" stop-color="#4338ca"/></linearGradient></defs><rect x="1.5" y="1.5" width="45" height="45" rx="12.5" fill="url(#alg)"/><path d="M12.5 33.5 24 12 35.5 33.5" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.2 26.4 H30.8" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><circle cx="24" cy="38.6" r="1.7" fill="#22d3ee"/></svg>`;
 
 /* ------------------------------------------------------------------ */
 /* API wrapper with 401 handling                                      */
@@ -375,11 +388,18 @@ function donut(segments, size = 132) {
 function saveState() {
   localStorage.setItem('nexa.lang', NX.lang);
   localStorage.setItem('nexa.theme', NX.theme);
+  localStorage.setItem('nexa.accent', NX.accent);
   if (NX.token) localStorage.setItem('nexa.token', NX.token);
 }
 
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', NX.theme);
+  applyAccent();
+}
+
+/* Accent palette (persisted in localStorage as nexa.accent) */
+function applyAccent() {
+  document.documentElement.setAttribute('data-accent', NX.accent || 'indigo');
 }
 
 function applyLangDir() {

@@ -116,6 +116,164 @@ class InstagramConnector(BaseConnector):
 
 
 # ---------------------------------------------------------------------------
+# Facebook (Messenger + Pages, Graph API)
+# ---------------------------------------------------------------------------
+
+
+class FacebookConnector(BaseConnector):
+    platform = "facebook"
+
+    def send(self, external_id: str, text: str) -> SendResult:
+        if not self.token:
+            return SendResult(ok=False, detail="Missing page access token")
+        page_id = self.meta.get("page_id") or self.account.external_id
+        try:
+            r = httpx.post(
+                f"{GRAPH_BASE}/{page_id}/messages",
+                json={"recipient": {"id": external_id}, "message": {"text": text[:2000]}},
+                headers={"Authorization": f"Bearer {self.token}"},
+                timeout=15,
+            )
+            data = r.json()
+            if r.status_code < 300 and "message_id" in data:
+                return SendResult(ok=True, detail="Delivered", raw=data)
+            return SendResult(ok=False, detail=str(data.get("error", {}).get("message", r.text))[:300], raw=data)
+        except Exception as exc:  # noqa: BLE001
+            return SendResult(ok=False, detail=str(exc)[:300])
+
+    def publish(self, text: str, media: list | None = None) -> SendResult:
+        if not self.token:
+            return SendResult(ok=False, detail="Missing page access token")
+        page_id = self.meta.get("page_id") or self.account.external_id
+        try:
+            r = httpx.post(
+                f"{GRAPH_BASE}/{page_id}/feed",
+                json={"message": text[:5000]},
+                headers={"Authorization": f"Bearer {self.token}"},
+                timeout=20,
+            )
+            data = r.json()
+            if r.status_code < 300:
+                return SendResult(ok=True, detail="Published to page", raw=data)
+            return SendResult(ok=False, detail=str(data.get("error", {}).get("message", r.text))[:300], raw=data)
+        except Exception as exc:  # noqa: BLE001
+            return SendResult(ok=False, detail=str(exc)[:300])
+
+    def status(self) -> SendResult:
+        if not self.token:
+            return SendResult(ok=False, detail="Missing page access token")
+        try:
+            r = httpx.get(
+                f"{GRAPH_BASE}/me",
+                params={"fields": "id,name"},
+                headers={"Authorization": f"Bearer {self.token}"},
+                timeout=10,
+            )
+            if r.status_code < 300:
+                return SendResult(ok=True, detail="Token valid", raw=r.json())
+            return SendResult(ok=False, detail=r.text[:300])
+        except Exception as exc:  # noqa: BLE001
+            return SendResult(ok=False, detail=str(exc)[:300])
+
+
+# ---------------------------------------------------------------------------
+# Discord (official Bot API)
+# ---------------------------------------------------------------------------
+
+
+DISCORD_BASE = "https://discord.com/api/v10"
+
+
+class DiscordConnector(BaseConnector):
+    platform = "discord"
+
+    def _headers(self) -> dict:
+        return {"Authorization": f"Bot {self.token}", "Content-Type": "application/json"}
+
+    def send(self, external_id: str, text: str) -> SendResult:
+        if not self.token:
+            return SendResult(ok=False, detail="Missing bot token")
+        channel = external_id or self.meta.get("channel_id") or self.account.external_id
+        try:
+            r = httpx.post(
+                f"{DISCORD_BASE}/channels/{channel}/messages",
+                json={"content": text[:2000]},
+                headers=self._headers(),
+                timeout=15,
+            )
+            data = r.json()
+            if r.status_code < 300 and "id" in data:
+                return SendResult(ok=True, detail="Delivered", raw={"id": data.get("id")})
+            return SendResult(ok=False, detail=str(data.get("message", r.text))[:300] if isinstance(data, dict) else str(r.text)[:300])
+        except Exception as exc:  # noqa: BLE001
+            return SendResult(ok=False, detail=str(exc)[:300])
+
+    def publish(self, text: str, media: list | None = None) -> SendResult:
+        return self.send(self.meta.get("channel_id") or str(self.account.external_id or ""), text)
+
+    def status(self) -> SendResult:
+        if not self.token:
+            return SendResult(ok=False, detail="Missing bot token")
+        try:
+            r = httpx.get(f"{DISCORD_BASE}/users/@me", headers=self._headers(), timeout=10)
+            if r.status_code < 300:
+                data = r.json()
+                return SendResult(ok=True, detail=f"Bot valid: {data.get('username', '')}", raw={"id": data.get("id"), "username": data.get("username")})
+            return SendResult(ok=False, detail=r.text[:300])
+        except Exception as exc:  # noqa: BLE001
+            return SendResult(ok=False, detail=str(exc)[:300])
+
+
+# ---------------------------------------------------------------------------
+# Slack (official Bot / Web API)
+# ---------------------------------------------------------------------------
+
+
+SLACK_BASE = "https://slack.com/api"
+
+
+class SlackConnector(BaseConnector):
+    platform = "slack"
+
+    def send(self, external_id: str, text: str) -> SendResult:
+        if not self.token:
+            return SendResult(ok=False, detail="Missing bot token (xoxb-…)")
+        channel = external_id or self.meta.get("channel_id") or self.account.external_id
+        try:
+            r = httpx.post(
+                f"{SLACK_BASE}/chat.postMessage",
+                json={"channel": channel, "text": text[:4000]},
+                headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
+                timeout=15,
+            )
+            data = r.json()
+            if data.get("ok"):
+                return SendResult(ok=True, detail="Delivered", raw={"ts": data.get("ts")})
+            return SendResult(ok=False, detail=str(data.get("error", "unknown_error"))[:300], raw=data)
+        except Exception as exc:  # noqa: BLE001
+            return SendResult(ok=False, detail=str(exc)[:300])
+
+    def publish(self, text: str, media: list | None = None) -> SendResult:
+        return self.send(self.meta.get("channel_id") or str(self.account.external_id or ""), text)
+
+    def status(self) -> SendResult:
+        if not self.token:
+            return SendResult(ok=False, detail="Missing bot token (xoxb-…)")
+        try:
+            r = httpx.post(
+                f"{SLACK_BASE}/auth.test",
+                headers={"Authorization": f"Bearer {self.token}"},
+                timeout=10,
+            )
+            data = r.json()
+            if data.get("ok"):
+                return SendResult(ok=True, detail=f"Workspace: {data.get('team', '')}", raw={"team": data.get("team"), "user": data.get("user")})
+            return SendResult(ok=False, detail=str(data.get("error", "unknown_error"))[:300], raw=data)
+        except Exception as exc:  # noqa: BLE001
+            return SendResult(ok=False, detail=str(exc)[:300])
+
+
+# ---------------------------------------------------------------------------
 # WhatsApp (Cloud API)
 # ---------------------------------------------------------------------------
 
@@ -293,8 +451,11 @@ class BridgeConnector(BaseConnector):
 
 _OFFICIAL = {
     "instagram": InstagramConnector,
+    "facebook": FacebookConnector,
     "whatsapp": WhatsAppConnector,
     "telegram": TelegramConnector,
+    "discord": DiscordConnector,
+    "slack": SlackConnector,
 }
 
 

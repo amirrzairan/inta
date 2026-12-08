@@ -66,18 +66,18 @@ def _seed_demo(db: Session) -> None:
         return
 
     ig = Account(
-        platform="instagram", mode="official", title="Nexa Brand",
-        handle="@nexa.brand", external_id="ig_17841400000000000",
+        platform="instagram", mode="official", title="ARST Brand",
+        handle="@arst.brand", external_id="ig_17841400000000000",
         status="connected", followers=12840,
         meta={"page_id": "17841400000000000"},
     )
     tg = Account(
-        platform="telegram", mode="official", title="Nexa Channel",
+        platform="telegram", mode="official", title="ARST Channel",
         handle="@nexa_channel", external_id="nexa_bot",
         status="connected", followers=5210, meta={"bot_username": "nexa_bot"},
     )
     wa = Account(
-        platform="whatsapp", mode="official", title="Nexa Support",
+        platform="whatsapp", mode="official", title="ARST Support",
         handle="+49 170 0000000", external_id="wa_100200300",
         status="connected", followers=0, meta={"phone_number_id": "100200300"},
     )
@@ -125,7 +125,7 @@ def _seed_demo(db: Session) -> None:
     ])
 
     db.add_all([
-        Post(account_id=ig.id, title="معرفی Nexa Social Suite",
+        Post(account_id=ig.id, title="معرفی ARST",
              body="مدیریت اینستاگرام، واتساپ و تلگرام در یک پنل. #سوشال_مدیا",
              targets=[{"account_id": ig.id, "platform": "instagram"},
                       {"account_id": tg.id, "platform": "telegram"}],

@@ -74,7 +74,7 @@ def ai_reply(db: Session, text: str, context: str = "") -> str | None:
 
 
 _TEMPLATES = [
-    "✨ {topic}\n\n{body}\n\n#nexa #socialmedia",
+    "✨ {topic}\n\n{body}\n\n#arst #socialmedia",
     "🚀 {topic}\n\n{body}\n\nهمین امروز شروع کنید!",
     "💡 {topic}\n\n{body}\n\nبرای مشاوره دایرکت بدید.",
 ]
