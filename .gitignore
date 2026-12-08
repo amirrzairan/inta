@@ -26,3 +26,6 @@ Thumbs.db
 deploy/certs/
 *.pem
 *.key
+
+# scratch/local test artifacts
+.scratch/

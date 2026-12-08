@@ -531,6 +531,8 @@ textarea.input { resize: vertical; line-height: 1.6; }
 .login-sub { color: var(--text-muted); font-size: .8rem; margin-top: -.35rem; }
 .login-form { display: flex; flex-direction: column; gap: .55rem; }
 .login-error { color: var(--danger); font-size: .74rem; min-height: 1.1em; font-weight: 600; }
+.login-hint { margin-top: .5rem; font-size: .7rem; line-height: 1.9; background: var(--surface-2); border: 1px solid var(--border); border-radius: .5rem; padding: .45rem .6rem; color: var(--text-muted); }
+.login-hint code { direction: ltr; unicode-bidi: embed; display: inline-block; font-size: .66rem; background: var(--surface-3, var(--surface-2)); border: 1px solid var(--border); border-radius: .35rem; padding: .05rem .35rem; color: var(--text); }
 .login-foot { display: flex; align-items: center; gap: .35rem; color: var(--text-faint); font-size: .66rem; border-top: 1px solid var(--border); padding-top: .6rem; }
 
 /* ============ Empty states ============ */
