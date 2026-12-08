@@ -342,9 +342,27 @@ async function sendReplyFromForm(e) {
 /* ================================================================== */
 /* Accounts                                                            */
 /* ================================================================== */
+const CONNECTABLE = [
+  { p: 'telegram', mode: 'official' }, { p: 'whatsapp', mode: 'official' }, { p: 'instagram', mode: 'official' }, { p: 'facebook', mode: 'official' },
+  { p: 'discord', mode: 'official' }, { p: 'slack', mode: 'official' },
+  { p: 'bale', mode: 'bridge' }, { p: 'rubika', mode: 'bridge' }, { p: 'eitaa', mode: 'bridge' }, { p: 'soroush', mode: 'bridge' }
+];
 function viewAccounts() {
+  const connections = CONNECTABLE.map(({ p, mode }) => {
+    const meta = PLATFORM_META[p];
+    const ic = ['bale','rubika','eitaa','soroush'].includes(p) ? 'message' : p;
+    return `<button class="conn-card" onclick="openGuideModal('${p}')" type="button">
+      <span class="conn-dot" style="background:${meta.color}">${icon(ic, 17)}</span>
+      <span class="conn-meta"><b>${esc(meta.label)}</b><small>${mode === 'official' ? (NX.lang === 'fa' ? 'API رسمی' : 'Official API') : (NX.lang === 'fa' ? 'از طریق bridge' : 'Via bridge')}</small></span>
+      ${icon('chevron_left', 14)}
+    </button>`;
+  }).join('');
   return `
     <div class="kpi-grid kpi-4" id="accounts-kpis">${'<div class="kpi-card skeleton"></div>'.repeat(4)}</div>
+    <div class="card conn-center">
+      <div class="card-header"><div class="card-title">${icon('zap', 16)}<h3>${NX.lang === 'fa' ? 'مرکز اتصال پیام‌رسان‌ها' : 'Connection center'}</h3></div><span class="muted conn-hint">${NX.lang === 'fa' ? 'روی هر پلتفرم بزنید: راهنمای کامل + افزودن به پنل' : 'Click any platform: full guide + add to panel'}</span></div>
+      <div class="conn-grid">${connections}</div>
+    </div>
     <div class="card">
       <div class="card-header"><div class="card-title">${icon('accounts', 16)}<h3>${esc(t('accounts'))}</h3></div><button class="btn btn-primary" onclick="openAccountModal()">${icon('plus', 16)} ${esc(t('accounts'))}</button></div>
       <div class="table-wrap"><table class="table" id="accounts-table"><thead><tr><th>${esc(t('platform'))}</th><th>${esc(t('title'))}</th><th>${esc(t('handle'))}</th><th>${esc(t('status'))}</th><th class="num">${esc(t('followers'))}</th><th>${esc(t('actions'))}</th></tr></thead><tbody>${skeletonRows(6, 4)}</tbody></table></div>
@@ -383,7 +401,7 @@ function openAccountModal() {
   modal(t('accounts'), `
     <form id="account-form" class="form-grid">
       <div class="form-section wide">${NX.lang === 'fa' ? 'پلتفرم و حالت اتصال' : 'Platform & mode'}</div>
-      <label>Platform<select id="acc-platform" required><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option></select></label>
+      <label>Platform<select id="acc-platform" required onchange="syncAccountForm()"><optgroup label="${NX.lang === 'fa' ? 'جهانی' : 'International'}"><option value="telegram">Telegram</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="discord">Discord</option><option value="slack">Slack</option></optgroup><optgroup label="${NX.lang === 'fa' ? 'ایرانی (از طریق bridge)' : 'Iranian (via bridge)'}"><option value="bale">Bale</option><option value="rubika">Rubika</option><option value="eitaa">Eitaa</option><option value="soroush">Soroush</option></optgroup></select></label>
       <label>Mode<select id="acc-mode"><option value="official">Official API</option><option value="bridge">Bridge</option></select></label>
       <div class="form-section wide">${NX.lang === 'fa' ? 'مشخصات کانال' : 'Channel details'}</div>
       <label>${esc(t('title'))}<input id="acc-title" required></label>
@@ -408,6 +426,51 @@ function openAccountModal() {
     try { await api('/accounts', { method: 'POST', body: payload }); toast(t('success')); loadAccounts(); }
     catch (err) { toast(err.message, 'danger'); }
   }, t('save'), { wide: true });
+}
+
+function syncAccountForm() {
+  const platform = document.getElementById('acc-platform')?.value || '';
+  const iranian = ['bale', 'rubika', 'eitaa', 'soroush'].includes(platform);
+  const mode = document.getElementById('acc-mode');
+  if (mode) mode.value = iranian ? 'bridge' : 'official';
+  const ext = document.getElementById('acc-ext');
+  if (ext) {
+    const hints = { instagram: 'ig-user-id (17841400000000000)', whatsapp: 'phone_number_id', telegram: 'chat_id یا @channel', facebook: 'page_id', discord: 'channel_id', slack: 'C0123456789', bale: 'chat_id', rubika: 'chat_id', eitaa: 'chat_id', soroush: 'chat_id' };
+    ext.placeholder = hints[platform] || 'external id';
+  }
+}
+
+const CONNECTOR_GUIDES = {
+  telegram: { fa: ['به @BotFather در تلگرام پیام دهید و /newbot بزنید؛ نام بات و username را انتخاب کنید.', 'Token دریافتی را کپی کنید (مثل 123456789:AAH…) و در فیلد Access Token بگذارید.', 'برای انتشار در کانال: بات را ادمین کانال کنید و external_id را chat_id کانال (مثل -100xxxx یا @channel) بگذارید.', 'برای پیام خصوصی: بات را /start کنید؛ پیام‌ها از طریق webhook به همین سایت می‌رسند.'], en: ['Open @BotFather in Telegram, send /newbot, pick name + username.', 'Copy the returned token (123456789:AAH…) into the Access Token field.', 'To post in a channel: add the bot as admin and set external_id = channel chat_id (e.g. -100xxxx or @channel).', 'For direct messages: /start the bot; messages reach this site via the webhook.'], links: [{ label: '@BotFather', href: 'https://t.me/BotFather' }, { label: 'Bot API', href: 'https://core.telegram.org/bots/api' }] },
+  whatsapp: { fa: ['به business.facebook.com/settings بروید و یک Business Portfolio بسازید.', 'در developers.facebook.com اپ بسازید و محصول WhatsApp را اضافه کنید.', 'شمارهٔ تست رایگان می‌گیرید؛ برای تولید، شمارهٔ کسب‌وکار تأییدشده لازم است.', 'از بخش System Users توکن دائمی بسازید (توکن موقت 24 ساعته است) و phone_number_id را در external_id بگذارید.'], en: ['Create a Business Portfolio at business.facebook.com.', 'Create an app at developers.facebook.com and add the WhatsApp product.', 'You get a free test number; production needs a verified business + number.', 'Create a permanent System User token; set phone_number_id as external_id.'], links: [{ label: 'Meta Business', href: 'https://business.facebook.com/settings/business-info' }, { label: 'Meta for Developers', href: 'https://developers.facebook.com/apps/' }] },
+  instagram: { fa: ['اکانت باید Business/Creator باشد و به یک Facebook Page لینک شود.', 'در همان اپ Meta، محصول Instagram Graph API را اضافه کنید.', 'DM نیازمند دسترسی instagram_manage_messages و انتشار نیازمند instagram_content_publish است (نیاز به App Review).', 'توکن بلندمدت بسازید و ig-user-id عددی (مثل 178414…) را در external_id بگذارید.'], en: ['The account must be Business/Creator, linked to a Facebook Page.', 'In the same Meta app, add the Instagram Graph API product.', 'DMs need instagram_manage_messages; publishing needs instagram_content_publish (App Review).', 'Create a long-lived token; set the numeric ig-user-id (e.g. 178414…) as external_id.'], links: [{ label: 'Instagram Platform docs', href: 'https://developers.facebook.com/docs/instagram-platform/' }, { label: 'راهنمای فارسی', href: 'https://github.com/amirrzairan/inta/blob/main/docs/CONNECTORS.md' }] },
+  facebook: { fa: ['در developers.facebook.com اپ بسازید و Pages API را فعال کنید.', 'اپ باید در حالت Live باشد (Development به کاربران واقعی تحویل نمی‌دهد).', 'از me/accounts یک page access token بلندمدت بسازید.', 'page_id را در external_id بگذارید؛ ارسال Messenger با همان توکن کار می‌کند.'], en: ['Create an app on developers.facebook.com and enable Pages API.', 'The app must be in Live mode to reach real users.', 'Create a long-lived page access token (me/accounts).', 'Set page_id as external_id; Messenger DMs use the same token.'], links: [{ label: 'Pages API docs', href: 'https://developers.facebook.com/docs/pages-api/' }] },
+  discord: { fa: ['در discord.com/developers/applications اپ بسازید و Bot اضافه کنید.', 'دکمهٔ Reset Token را بزنید و توکن را در Access Token بگذارید.', 'با scope=bot و دسترسی Send Messages بات را به سرور دعوت کنید (OAuth2 → URL Generator).', 'Developer Mode را روشن کنید؛ راست‌کلیک روی کانال → Copy Channel ID — در external_id.'], en: ['Create an app at discord.com/developers/applications and add a Bot.', 'Reset/copy the token into the Access Token field.', 'Invite the bot with scope=bot + Send Messages (OAuth2 URL Generator).', 'Enable Developer Mode; right-click a channel → Copy Channel ID into external_id.'], links: [{ label: 'Discord Developer Portal', href: 'https://discord.com/developers/applications' }, { label: 'Discord API docs', href: 'https://discord.com/developers/docs/intro' }] },
+  slack: { fa: ['در api.slack.com/apps «Create New App» → From scratch بزنید.', 'OAuth & Permissions: scopeهای chat:write و channel:read را اضافه کنید.', 'اپ را روی Workspace نصب کنید و Bot User OAuth Token (xoxb-…) را کپی کنید.', 'بات را به کانال اضافه کنید؛ Channel ID را (راست‌کلیک کانال → View channel details) در external_id بگذارید.'], en: ['At api.slack.com/apps, Create New App → from scratch.', 'OAuth & Permissions: add chat:write + channel:read scopes.', 'Install the app to your workspace; copy the Bot User OAuth Token (xoxb-…).', 'Invite the bot; set the channel id (channel details → About) as external_id.'], links: [{ label: 'Slack API', href: 'https://api.slack.com/apps' }] },
+  bale: { fa: ['در بله به @BotFather پیام دهید و بات بسازید و token بگیرید.', 'API رسمی انتشار عمومی وجود ندارد؛ اتصال از طریق bridge خودتان انجام می‌شود.', 'Bridge را روی سرور/سیستم‌تان روی پورت 9099 بالا بیاورید (پوشهٔ bridge در همین ریپو).', 'Mode را Bridge بگذارید، bridge_url و bridge_token را وارد کنید.'], en: ['Open @BotFather in Bale, create a bot and copy the token.', 'There is no public official publishing API — this goes through your own bridge.', 'Run the bridge on your server/machine on port 9099 (see /bridge in this repo).', 'Set Mode = Bridge and fill bridge_url + bridge_token.'], links: [{ label: 'bridge/README.md', href: 'https://github.com/amirrzairan/inta/blob/main/bridge/README.md' }] },
+  rubika: { fa: ['بات/کانال در روبیکا بسازید؛ اگر روبیکا اطلاعات اتصال بدهد همان را استفاده کنید.', 'API رسمی انتشار عمومی وجود ندارد؛ از طریق bridge محلی صحبت می‌شود.', 'Bridge را روی پورت 9099 اجرا کنید (پوشهٔ bridge در همین ریپو).', 'Mode را Bridge بگذارید؛ bridge_url و bridge_token را پر کنید.'], en: ['Create your bot/channel in Rubika; use the credentials Rubika provides.', 'No public official publishing API — communication goes through your local bridge.', 'Run the bridge on port 9099 (/bridge in this repo).', 'Set Mode = Bridge; fill bridge_url + bridge_token.'], links: [{ label: 'bridge/README.md', href: 'https://github.com/amirrzairan/inta/blob/main/bridge/README.md' }] },
+  eitaa: { fa: ['کانال ایتا را بسازید؛ انتشار رسمی عمومی ندارد — از طریق bridge.', 'Bridge را بالا بیاورید (پوشهٔ bridge، پورت 9099).', 'Mode را Bridge بگذارید و bridge_url + bridge_token را وارد کنید.'], en: ['Create your Eitaa channel; no official public publish API — via bridge.', 'Start the bridge (/bridge, port 9099).', 'Set Mode = Bridge and fill bridge_url + bridge_token.'], links: [{ label: 'bridge/README.md', href: 'https://github.com/amirrzairan/inta/blob/main/bridge/README.md' }] },
+  soroush: { fa: ['کانال/بات سروش را بسازید؛ مسیر رسمی انتشار برای عموم نداریم.', 'از طریق bridge محلی روی پورت 9099 وصل می‌شود.', 'Mode = Bridge؛ bridge_url و bridge_token را پر کنید.'], en: ['Create your Soroush channel/bot; no public official publish API.', 'Connects via your local bridge on port 9099.', 'Set Mode = Bridge; fill bridge_url + bridge_token.'], links: [{ label: 'bridge/README.md', href: 'https://github.com/amirrzairan/inta/blob/main/bridge/README.md' }] }
+};
+
+function openGuideModal(platform) {
+  const guide = CONNECTOR_GUIDES[platform];
+  if (!guide) return;
+  const meta = PLATFORM_META[platform] || { label: platform, color: '#64748b' };
+  const steps = (NX.lang === 'fa' ? guide.fa : guide.en).map(step => `<li>${esc(step)}</li>`).join('');
+  const links = (guide.links || []).map(l => `<a class="btn btn-secondary btn-sm" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' ');
+  modal(`${meta.label} — ${NX.lang === 'fa' ? 'راهنمای اتصال' : 'Connection guide'}`, `
+    <ol class="guide-steps">${steps}</ol>
+    <div class="btn-row">${links}</div>
+    <div class="btn-row"><button class="btn btn-primary" onclick="closeGuideAndAdd('${platform}')">${icon('plus', 15)} ${NX.lang === 'fa' ? 'افزودن این کانال' : 'Add this channel'}</button></div>
+  `, null, NX.lang === 'fa' ? 'بستن' : 'Close', { wide: true });
+}
+
+function closeGuideAndAdd(platform) {
+  document.querySelectorAll('.modal').forEach(el => el.remove());
+  openAccountModal();
+  const select = document.getElementById('acc-platform');
+  if (select) { select.value = platform; syncAccountForm(); }
 }
 
 async function testAccount(id) {
