@@ -184,6 +184,7 @@ class Automation(Base):
     trigger_type: Mapped[str] = mapped_column(String(32), default="keyword")  # keyword|welcome|comment
     keywords: Mapped[list] = mapped_column(JSON, default=list)
     reply: Mapped[str] = mapped_column(Text, default="")
+    keyboard: Mapped[list] = mapped_column(JSON, default=list)  # rows of {text, url?|data?}
     ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     hits: Mapped[int] = mapped_column(Integer, default=0)

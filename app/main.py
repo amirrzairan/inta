@@ -99,7 +99,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="ARST API", version="1.6.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="1.7.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [
@@ -224,11 +224,55 @@ async def webhook_meta(request: Request):
 
 @app.post("/api/webhooks/slack")
 async def webhook_slack(request: Request):
-    """Slack Events API: url_verification challenge + message events (HMAC-verified when SLACK_SIGNING_SECRET is set)."""
+    """Slack Events API: url_verification challenge + message events (HMAC-verified when SLACK_SIGNING_SECRET is set).
+
+    Also accepts Interactivity payloads (button clicks) when the app registers this URL
+    as its Interactivity Request URL — Slack posts them form-encoded as ``payload={json}``.
+    """
     import os
     from fastapi.responses import JSONResponse, PlainTextResponse
 
     payload_bytes = await request.body()
+    content_type = request.headers.get("content-type", "")
+
+    # --- Interactivity (button clicks) arrives form-encoded ---
+    if content_type.startswith("application/x-www-form-urlencoded"):
+        import json as _json
+        from urllib.parse import parse_qs
+
+        secret = os.environ.get("SLACK_SIGNING_SECRET", "")
+        if secret:
+            ts = request.headers.get("X-Slack-Request-Timestamp", "")
+            sig = request.headers.get("X-Slack-Signature", "")
+            if not verify_slack_signature(secret, ts, payload_bytes, sig):
+                raise HTTPException(status_code=403, detail="Invalid Slack signature")
+        raw = parse_qs(payload_bytes.decode("utf-8", errors="replace")).get("payload", [""])[0]
+        try:
+            interactive = _json.loads(raw)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid interactivity payload")
+        if interactive.get("type") == "block_actions":
+            from .db import SessionLocal, Account
+            from .api_webhooks import _process_inbound
+
+            actions = interactive.get("actions") or []
+            action = actions[0] if actions else {}
+            user = interactive.get("user") or {}
+            text = str(action.get("value") or action.get("action_id") or "")[:500]
+            channel_id = (interactive.get("container") or {}).get("channel_id") or (interactive.get("channel") or {}).get("id") or ""
+            db = SessionLocal()
+            try:
+                account = db.query(Account).filter(Account.platform == "slack").first()
+                if account and text:
+                    _process_inbound(
+                        db, account, "slack", str(channel_id or user.get("id") or ""),
+                        user.get("name") or user.get("username") or "", user.get("name") or "",
+                        text, kind="callback",
+                    )
+            finally:
+                db.close()
+        return JSONResponse({"ok": True})
+
     try:
         data = await request.json()
     except Exception:

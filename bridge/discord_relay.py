@@ -22,6 +22,10 @@ Env vars:
   ARST_RELAY_URL      base URL of the app (default http://127.0.0.1:8080)
   ARST_RELAY_TOKEN    must equal the channel's decrypted bridge_token (required)
   DISCORD_RELAY_GUILDS=1  also relay guild messages (default: DMs + mentions only)
+
+Inline buttons sent by ARST (via the Discord connector's Bot token) with a
+callback payload are answered here: clicks arrive as `kind: "callback"` relay
+messages so automations can match on the custom_id.
 """
 from __future__ import annotations
 
@@ -41,6 +45,16 @@ RELAY_GUILDS = os.environ.get("DISCORD_RELAY_GUILDS", "").strip() == "1"
 
 if not BOT_TOKEN or not RELAY_TOKEN:
     sys.exit("DISCORD_BOT_TOKEN and ARST_RELAY_TOKEN are required (see header comment)")
+
+
+async def _relay(payload: dict) -> None:
+    try:
+        async with httpx.AsyncClient(timeout=10) as http:
+            r = await http.post(f"{RELAY_URL}/api/webhooks/relay/{RELAY_TOKEN}", json=payload)
+            if r.status_code >= 400:
+                print(f"[discord-relay] relay HTTP {r.status_code}: {r.text[:200]}", flush=True)
+    except Exception as exc:  # keep the gateway connection alive on relay errors
+        print(f"[discord-relay] relay error: {exc}", flush=True)
 
 intents = discord.Intents.default()
 intents.message_content = True  # enable in the Developer Portal → Bot → Privileged Intents
@@ -68,13 +82,34 @@ async def on_message(message: discord.Message):
         "text": message.content,
         "author": str(message.author),
     }
+    await _relay(payload)
+
+
+@client.event
+async def on_interaction(interaction: discord.Interaction):
+    """Button clicks on ARST-sent messages → relay as kind=callback."""
+    if interaction.type != discord.InteractionType.component:
+        return
+    if interaction.user.bot:
+        return
+    custom_id = getattr(interaction, "data", {}).get("custom_id") if isinstance(interaction.data, dict) else None
+    if not custom_id:
+        return
+    if interaction.message and interaction.message.channel:
+        from_id = str(interaction.message.channel.id)
+    else:
+        from_id = str(interaction.user.id)
+    await _relay({
+        "platform": "discord",
+        "from": from_id,
+        "text": str(custom_id),
+        "author": str(interaction.user),
+        "kind": "callback",
+    })
     try:
-        async with httpx.AsyncClient(timeout=10) as http:
-            r = await http.post(f"{RELAY_URL}/api/webhooks/relay/{RELAY_TOKEN}", json=payload)
-            if r.status_code >= 400:
-                print(f"[discord-relay] relay HTTP {r.status_code}: {r.text[:200]}", flush=True)
-    except Exception as exc:  # keep the gateway connection alive on relay errors
-        print(f"[discord-relay] relay error: {exc}", flush=True)
+        await interaction.response.send_message("✓", ephemeral=True)
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":

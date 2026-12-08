@@ -1,7 +1,7 @@
 /* ARST — Core: state · i18n · icons · API · charts · helpers */
 'use strict';
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 
 const NX = {
   lang: localStorage.getItem('nexa.lang') || 'fa',
@@ -60,6 +60,12 @@ const I18N = {
     register_btn: 'ساخت حساب و ورود', register_note: 'حساب جدید با نقش «کاربر» ساخته می‌شود؛ دسترسی مدیریت کانال ندارد.',
     have_account: 'قبلاً حساب ساخته‌اید؟ ورود', no_account: 'حساب ندارید؟ ثبت‌نام',
     instagram: 'پیش‌نمایش اینستاگرام',
+    subscribers: 'مشترکین', subscriber: 'مشترک',
+    rule_buttons: 'دکمه‌های شیشه‌ای (Inline)', welcome_buttons: 'دکمه‌های پیام خودکار',
+    button_label: 'متن دکمه', button_type: 'نوع', button_url: 'لینک (URL)', button_data: 'شناسهٔ پاسخ (Callback)',
+    add_button: 'افزودن دکمه', add_row: 'ردیف جدید', remove: 'حذف',
+    kbd_hint: '«لینک» → باز کردن URL · «پاسخ» → شناسهٔ callback به ربات برمی‌گردد تا قانون/اتومیشن را فعال کند',
+    quick_replies: 'پاسخ‌های سریع', no_buttons: 'بدون دکمه', buttons_sent: 'دکمه‌های این پیام',
   },
   en: {
     dashboard: 'Dashboard', hub: 'Operations Hub', inbox: 'Inbox', accounts: 'Channels', studio: 'Studio',
@@ -104,6 +110,12 @@ const I18N = {
     register_btn: 'Create account & sign in', register_note: 'New accounts get the member role — no channel-admin access.',
     have_account: 'Already have an account? Sign in', no_account: "No account? Create one",
     instagram: 'Instagram preview',
+    subscribers: 'Subscribers', subscriber: 'Subscriber',
+    rule_buttons: 'Inline buttons', welcome_buttons: 'Welcome buttons',
+    button_label: 'Button label', button_type: 'Type', button_url: 'Link (URL)', button_data: 'Callback payload',
+    add_button: 'Add button', add_row: 'Add row', remove: 'Remove',
+    kbd_hint: 'Link → opens a URL · Callback → payload returns to the bot to trigger a rule/automation',
+    quick_replies: 'Quick replies', no_buttons: 'No buttons', buttons_sent: 'Buttons in this message',
   }
 };
 

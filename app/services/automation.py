@@ -5,6 +5,8 @@ import httpx
 from sqlalchemy.orm import Session
 
 from ..db import Automation, Setting
+from .keyboard import normalize_keyboard
+import json
 
 
 def _settings(db: Session) -> dict[str, str]:
@@ -94,3 +96,15 @@ def generate_post(db: Session, topic: str, tone: str = "professional") -> str:
 def welcome_text(db: Session) -> str:
     cfg = _settings(db)
     return cfg.get("welcome_text", "سلام و خوش آمدید! چطور می‌تونم کمکتون کنم؟")
+
+
+def welcome_keyboard(db: Session) -> list[list[dict]]:
+    """Welcome message buttons stored as JSON in Setting['welcome_keyboard']."""
+    cfg = _settings(db)
+    raw = cfg.get("welcome_keyboard", "")
+    if not raw:
+        return []
+    try:
+        return normalize_keyboard(json.loads(raw))
+    except Exception:
+        return []
