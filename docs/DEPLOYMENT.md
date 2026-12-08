@@ -14,7 +14,7 @@
 ```bash
 git clone https://github.com/amirrzairan/inta.git nexa
 cd nexa
-sudo ./install.sh yourdomain.com admin@yourdomain.com
+sudo ./install.sh insta.amirrezasalehi.ir admin@insta.amirrezasalehi.ir
 ```
 
 اسکریپت دقیقاً این کارها را انجام می‌دهد:
@@ -28,7 +28,7 @@ sudo ./install.sh yourdomain.com admin@yourdomain.com
 7. Nginx: سرو عمومی HTTP ← گرفتن گواهی با `certbot --nginx` ← فعال‌سازی کانفیگ HTTPS کامل (HSTS، gzip، ۳۰MB).
 8. UFW: فقط SSH و Nginx Full.
 
-در پایان: `https://yourdomain.com` — لاگین با ایمیلی که نصب چاپ می‌کند. **رمز را عوض کنید** (تیم ← تعویض رمز یا پروفایل).
+در پایان: `https://insta.amirrezasalehi.ir` — لاگین با ایمیلی که نصب چاپ می‌کند. **رمز را عوض کنید** (تیم ← تعویض رمز یا پروفایل).
 
 ### به‌روزرسانی سرور
 
@@ -40,7 +40,7 @@ sudo /opt/nexa/update.sh
 ### نصب/به‌روزرسانی از GitHub
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/amirrzairan/inta/main/install-from-github.sh | sudo bash -s -- yourdomain.com admin@yourdomain.com
+curl -fsSL https://raw.githubusercontent.com/amirrzairan/inta/main/install-from-github.sh | sudo bash -s -- insta.amirrezasalehi.ir admin@insta.amirrezasalehi.ir
 ```
 
 ## ۲) مسیر ب — Docker
@@ -155,7 +155,7 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 - [ ] `ADMIN_PASSWORD` را عوض کرده‌اید
 - [ ] `META_WEBHOOK_SECRET` را با `openssl rand -hex 32` عوض کرده‌اید
-- [ ] گواهی Let's Encrypt فعال است (`curl -I https://yourdomain.com` → 200 + HSTS)
+- [ ] گواهی Let's Encrypt فعال است (`curl -I https://insta.amirrezasalehi.ir` → 200 + HSTS)
 - [ ] پورت 8080 از بیرون بسته است (فقط Nginx)
 - [ ] `data/secrets.env` و `data/nexa.db` دسترسی 600/640 دارند و خارج از git‌اند
 - [ ] بکاپ خودکار روزانه از `data/` (نمونه: cron روزانه `tar -czf /backup/nexa-$(date +\%F).tar.gz /opt/nexa/data`)
@@ -185,7 +185,7 @@ sudo systemctl restart nexa
 | علامت | علت | راه‌حل |
 |---|---|---|
 | nginx.service is not active, cannot reload | nginx تازه نصب شده یا نیفتاده | از v1.1.1 نصب‌کننده خودش `enable --now nginx` می‌زند؛ روی نسخه‌های قدیمی‌تر: `sudo systemctl start nginx && sudo ./install.sh ...` |
-| Some challenges have failed (certbot) | دامنهٔ پِلیس‌هولدر (`yourdomain.com` مالِ شما نیست) یا DNS به این سرور اشاره نمی‌کند | `dig +short A دامنه` را با `curl https://api.ipify.org` مقایسه کنید؛ v1.1.2 دامنه‌های پِلیس‌هولدر را رد و DNS را چک می‌کند |
+| Some challenges have failed (certbot) | دامنهٔ پِلیس‌هولدر (مثلاً `yourdomain.com`) یا DNS دامنهٔ شما به این سرور اشاره نمی‌کند | `dig +short A insta.amirrezasalehi.ir` را با `curl https://api.ipify.org` مقایسه کنید؛ v1.1.2 دامنه‌های پِلیس‌هولدر را رد و DNS را چک می‌کند |
 | 502 Bad Gateway | اپ نیفتاده | `systemctl status nexa` → `journalctl -u nexa -n 50` |
 | لاگین خطای 401 | رمز عوض شده یا دیتابیس تازه | اگر admin ندارید: `sqlite3 data/nexa.db "select email,role from users"` |
 | وبهوک تلگرام نمی‌رسد | URL/secret اشتباه یا فایروال | `getWebhookInfo` تلگرام را چک کنید؛ 443 باز باشد |

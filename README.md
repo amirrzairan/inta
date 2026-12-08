@@ -11,6 +11,8 @@
 |---|---|
 | ![Dashboard dark](docs/screenshots/dashboard-dark.png) | ![Dashboard light](docs/screenshots/dashboard-light.png) |
 
+> 🌐 **آدرس نمونه ( production واقعی):** [https://insta.amirrezasalehi.ir/](https://insta.amirrezasalehi.ir/)
+
 ## قابلیت‌ها
 
 - **صندوق پیام یکپارچه** — همهٔ دایرکت‌های اینستاگرام، تلگرام و پیام‌های واتساپ در یک inbox، با پاسخ از همان پنل (تحویل واقعی از طریق API رسمی یا Bridge).
@@ -26,10 +28,10 @@
 ```bash
 git clone https://github.com/amirrzairan/inta.git nexa
 cd nexa
-sudo ./install.sh yourdomain.com admin@yourdomain.com
+sudo ./install.sh insta.amirrezasalehi.ir admin@insta.amirrezasalehi.ir
 ```
 
-اسکریپت: نصب بسته‌ها ← ساخت `nexa` user ← venv ← `.env` با رازهای تصادفی ← systemd ← Nginx ← گواهی Let's Encrypt ← UFW. آدرس: `https://yourdomain.com` — لاگین پیش‌فرض `admin@yourdomain.com` (رمز در خروجی نصب؛ **بلافاصله عوض کنید**).
+اسکریپت: نصب بسته‌ها ← ساخت `nexa` user ← venv ← `.env` با رازهای تصادفی ← systemd ← Nginx ← گواهی Let's Encrypt ← UFW. آدرس: `https://insta.amirrezasalehi.ir` — لاگین پیش‌فرض `admin@insta.amirrezasalehi.ir` (رمز در خروجی نصب؛ **بلافاصله عوض کنید**).
 
 جزئیات کامل: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** · معماری: **[docs/STRUCTURE.md](docs/STRUCTURE.md)** · اجرای محلی: **[CONTRIBUTING.md](CONTRIBUTING.md)**
 
