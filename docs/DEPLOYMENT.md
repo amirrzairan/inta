@@ -1,0 +1,179 @@
+# Nexa Social Suite — مرجع استقرار و API
+
+> آخرین بروزرسانی: v1.1.0 · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
+
+## ۰) پیش‌نیازها
+
+- سرور: 1 vCPU / 1GB RAM کافی است؛ برای بار بیشتر: 2 vCPU / 2GB.
+- دامنه‌ای که A/AAAA رکورد آن به IP سرور اشاره کند.
+- پورت‌های باز: 22 (SSH)، 80، 443 (UFW در اسکریپت نصب تنظیم می‌شود).
+- دسترسی root یا sudo.
+
+## ۱) مسیر الف — نصب با یک دستور (پیشنهادی)
+
+```bash
+git clone https://github.com/amirrzairan/inta.git nexa
+cd nexa
+sudo ./install.sh yourdomain.com admin@yourdomain.com
+```
+
+اسکریپت دقیقاً این کارها را انجام می‌دهد:
+
+1. نصب بسته‌ها: `python3, venv, nginx, certbot, ufw, rsync`.
+2. ساخت کاربر سیستمی `nexa` (بدون شل).
+3. کپی پروژه به `/opt/nexa` (بدون `data/`، `.env`، `.venv`).
+4. ساخت venv و نصب `requirements.txt`.
+5. ساخت `.env` با رمز مدیر تصادفی + `JWT_SECRET` + `FERNET_KEY` (اگر وجود نداشته باشد؛ **هرگز روی فایل موجود بازنویسی نمی‌شود**).
+6. نصب و فعال‌سازی `nexa.service` (uvicorn روی `127.0.0.1:8080`، ۲ worker).
+7. Nginx: سرو عمومی HTTP ← گرفتن گواهی با `certbot --nginx` ← فعال‌سازی کانفیگ HTTPS کامل (HSTS، gzip، ۳۰MB).
+8. UFW: فقط SSH و Nginx Full.
+
+در پایان: `https://yourdomain.com` — لاگین با ایمیلی که نصب چاپ می‌کند. **رمز را عوض کنید** (تیم ← تعویض رمز یا پروفایل).
+
+### به‌روزرسانی سرور
+
+```bash
+sudo /opt/nexa/update.sh
+```
+بکاپ داده در `data/backups/` ← `git fetch + reset --hard` ← `pip install -r requirements.txt` ← `systemctl restart nexa` ← health check.
+
+### نصب/به‌روزرسانی از GitHub
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/amirrzairan/inta/main/install-from-github.sh | sudo bash -s -- yourdomain.com admin@yourdomain.com
+```
+
+## ۲) مسیر ب — Docker
+
+```bash
+cp .env.example .env
+# .env را ویرایش کنید: ADMIN_PASSWORD، BASE_URL، DATABASE_URL در صورت نیاز
+docker compose up -d --build                     # فقط اپ (اپ لایو روی 8080 داخلی)
+# یا با Nginx + گواهی Let's Encrypt:
+docker compose --profile nginx --profile certbot up -d
+# یا با Bridge (فقط در همان میزبان):
+docker compose --profile bridge up -d
+```
+
+نکات Docker:
+- دادهٔ دائمی در volume `nexa-data` (مسیر داخل کانتینر `/srv/nexa/data`).
+- اگر دیتابیس PostgreSQL می‌خواهید: `DATABASE_URL=postgresql+psycopg://user:pass@host:5432/nexa` (نیازمند اضافه کردن `psycopg[binary]` به requirements).
+- کانتینر با uid **10001** اجرا می‌شود (غیر‌روت).
+
+## ۳) متغیرهای محیطی (`.env`)
+
+| کلید | پیش‌فرض | توضیح |
+|---|---|---|
+| `HOST` / `PORT` | `127.0.0.1` / `8080` | آدرس bind سرویس اپ |
+| `DATABASE_URL` | `sqlite:///./data/nexa.db` | هر SQLAlchemy URL |
+| `BASE_URL` | — | آدرس عمومی (برای لینک وبهوک) |
+| `JWT_SECRET` | خودکار | اگر نباشد در `data/secrets.env` ساخته می‌شود |
+| `FERNET_KEY` | خودکار | کلید رمزنگاری توکن‌های پلتفرم |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | `admin@nexa.local` / `ChangeMe123!` | فقط اولین boot؛ بعد از آن نادیده گرفته می‌شود |
+| `META_WEBHOOK_SECRET` | `nexa_demo_secret` | secret امضای وبهوک متا — حتماً عوض کنید |
+| `META_VERIFY_TOKEN` | `nexa_verify_token` | برای handshake اولیهٔ متا (hub.challenge) |
+| `TELEGRAM_WEBHOOK_SECRET` | — | اگر تنظیم شود، هدر `X-Telegram-Bot-Api-Secret-Token` الزامی است |
+| `NEXA_DATA_DIR` | `./data` | مسیر داده (دیتابیس، مدیا، secrets) |
+
+## ۴) مرجع API (v1.1.0)
+
+احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
+
+### Auth — `/api`
+| متد | مسیر | توضیح |
+|---|---|---|
+| POST | `/api/auth/login` | `{email, password}` → `{token, user}` |
+| GET | `/api/auth/me` | هویت کاربر جاری |
+| GET | `/api/auth/overview` | KPIهای داشبورد (users/accounts/open_conversations/unread/followers/reach_30d) |
+| GET | `/api/auth/activity` | ۵۰ فعالیت آخر |
+| GET | `/healthz` و `/api/healthz` | liveness |
+
+### Users — `/api/users` (گارد: owner/admin)
+| متد | مسیر | توضیح |
+|---|---|---|
+| GET | `/api/users` | لیست کاربران |
+| POST | `/api/users` | ساخت کاربر `{email, name?, role, password?}` |
+| POST | `/api/users/invites` | دعوت `{email, role}` → `{invite_token, expires}` (۷ روز) |
+| POST | `/api/users/invites/{token}/accept` | تعیین رمز با توکن — عمومی |
+| PUT | `/api/users/{id}` | ویرایش (name/role[owner]/is_active[owner]/avatar_color) |
+| POST | `/api/users/{id}/password` | تغییر رمز |
+| DELETE | `/api/users/{id}` | حذف (owner/admin، نه owner) |
+
+### Accounts — `/api/accounts`
+| متد | مسیر | توضیح |
+|---|---|---|
+| GET/POST | `/api/accounts` | لیست/ساخت کانال (توکن‌ها Fernet-encrypted) |
+| PUT/DELETE | `/api/accounts/{id}` | ویرایش/حذف |
+| POST | `/api/accounts/{id}/test` | تست اتصال (status کانکتور) |
+
+### Inbox — `/api/inbox`
+| متد | مسیر | توضیح |
+|---|---|---|
+| GET | `/api/inbox/conversations` | ۵۰ گفتگوی آخر با contact+account |
+| GET | `/api/inbox/conversations/{id}` | پیام‌ها (خوانده‌شده ← unread=0) |
+| POST | `/api/inbox/conversations/{id}/reply` | `{body}` → تحویل از کانکتور |
+| POST | `/api/inbox/conversations/{id}/status` | `{status: open|pending|closed, assignee?}` |
+| GET | `/api/inbox/contacts` | ۱۰۰ مخاطب آخر |
+
+### Content — `/api`
+| متد | مسیر | توضیح |
+|---|---|---|
+| POST | `/api/posts` | ساخت پست `{title, body, media[], targets[{account_id, platform}], scheduled_at?}` |
+| GET | `/api/posts` | لیست پست‌ها |
+| POST | `/api/posts/{id}/publish` | انتشار فوری |
+| GET | `/api/calendar` | پست‌های scheduled/published/failed |
+| POST | `/api/studio/generate` | `{topic, tone?}` → متن پست (AI با fallback محلی) |
+| GET/POST/PUT/DELETE | `/api/automations[/{id}]` | مدیریت قوانین automation |
+| POST | `/api/uploads` | آپلود مدیا (multipart، سقف ۳۰MB، پسوند مجاز) |
+| GET | `/api/analytics` | accounts + سری metrics اخیر |
+| GET/PUT | `/api/settings` | تنظیمات کلید-مقدار (کلیدهای AI در اینجا) |
+
+### Webhooks — عمومی با راز
+| متد | مسیر | تأیید |
+|---|---|---|
+| POST | `/api/webhooks/telegram/{secret}` | تطبیق secret_token |
+| POST | `/api/webhooks/meta` | `X-Hub-Signature-256` (HMAC-SHA256 روی بدنه خام) |
+| GET | `/api/webhooks/meta` | verification challenge متا (`hub.challenge`) |
+| POST | `/api/webhooks/bridge/{token}` | توکن bridge |
+
+ثبت وبهوک تلگرام: در پنل ← کانال‌ها ← «ثبت وبهوک» (یا دستی: `https://api.telegram.org/bot<token>/setWebhook?url=<BASE_URL>/api/webhooks/telegram/<secret>&secret_token=<secret>`).
+
+## ۵) امنیت — چک‌لیست پیش از production
+
+- [ ] `ADMIN_PASSWORD` را عوض کرده‌اید
+- [ ] `META_WEBHOOK_SECRET` را با `openssl rand -hex 32` عوض کرده‌اید
+- [ ] گواهی Let's Encrypt فعال است (`curl -I https://yourdomain.com` → 200 + HSTS)
+- [ ] پورت 8080 از بیرون بسته است (فقط Nginx)
+- [ ] `data/secrets.env` و `data/nexa.db` دسترسی 600/640 دارند و خارج از git‌اند
+- [ ] بکاپ خودکار روزانه از `data/` (نمونه: cron روزانه `tar -czf /backup/nexa-$(date +\%F).tar.gz /opt/nexa/data`)
+- [ ] لاگ‌ها: `journalctl -u nexa -f` و دسترسی فقط برای root/adm
+- [ ] Bridge اگر فعال است، فقط لوپ‌بک (9099) و `X-Bridge-Token` قوی
+
+## ۶) بکاپ و بازیابی
+
+```bash
+# بکاپ
+tar -czf nexa-backup-$(date +%F).tar.gz -C /opt/nexa data .env
+# بازیابی (روی سرور تازه)
+mkdir -p /opt/nexa && tar -xzf nexa-backup-YYYY-MM-DD.tar.gz -C /opt/nexa
+sudo chown -R nexa:nexa /opt/nexa
+sudo systemctl restart nexa
+```
+
+## ۷) مانیتورینگ
+
+- `GET /healthz` برای uptime monitor (UptimeRobot/…)
+- `journalctl -u nexa -f` برای لاگ زنده
+- `journalctl -u nexa-bridge -f` برای bridge
+- Activity Log داخل پنل (احراز‌شده)
+
+## ۸) عیب‌یابی رایج
+
+| علامت | علت | راه‌حل |
+|---|---|---|
+| 502 Bad Gateway | اپ نیفتاده | `systemctl status nexa` → `journalctl -u nexa -n 50` |
+| لاگین خطای 401 | رمز عوض شده یا دیتابیس تازه | اگر admin ندارید: `sqlite3 data/nexa.db "select email,role from users"` |
+| وبهوک تلگرام نمی‌رسد | URL/secret اشتباه یا فایروال | `getWebhookInfo` تلگرام را چک کنید؛ 443 باز باشد |
+| مدیا آپلود 413 | Nginx یا اپ | هر دو ۳۰MB تنظیم شده‌اند؛ فایل بزرگتر رد می‌شود |
+| پست‌های زمان‌بندی‌شده منتشر نمی‌شوند | Scheduler | `journalctl -u nexa` برای `run_due_posts` خطاها را ببینید |
+| توکن پلتفرم بعد از ریستارت کار نمی‌کند | FERNET_KEY عوض شده | کلید را از `data/secrets.env` برنگردانید؛ هرگز عوض نکنید |

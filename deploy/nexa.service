@@ -1,0 +1,25 @@
+[Unit]
+Description=Nexa Social Suite API (FastAPI/Uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nexa
+Group=nexa
+WorkingDirectory=/opt/nexa
+EnvironmentFile=/opt/nexa/.env
+ExecStart=/opt/nexa/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080 --workers 2
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/nexa/data
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
