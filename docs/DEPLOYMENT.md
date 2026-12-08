@@ -162,7 +162,35 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 - [ ] لاگ‌ها: `journalctl -u nexa -f` و دسترسی فقط برای root/adm
 - [ ] Bridge اگر فعال است، فقط لوپ‌بک (9099) و `X-Bridge-Token` قوی
 
-## ۶) بکاپ و بازیابی
+## ۶) بازیابی رمز مدیر (وقتی رمز را گم کرده‌اید)
+
+> رمز مدیر فقط یک‌بار در خروجی نصب چاپ می‌شود. `ADMIN_PASSWORD` در `.env` فقط برای **اولین boot** استفاده می‌شود؛ تغییر آن بعداً هیچ اثری ندارد. اگر رمز را گم کردید:
+
+```bash
+# رمز تصادفی جدید می‌سازد و روی همان ایمیل owner تنظیم می‌کند:
+sudo /opt/nexa/scripts/reset-admin.sh admin@insta.amirrezasalehi.ir
+
+# یا یک رمز دلخواه تنظیم کنید:
+sudo /opt/nexa/scripts/reset-admin.sh admin@insta.amirrezasalehi.ir 'NewStrongPassword123!'
+```
+
+رفتار اسکریپت (`scripts/reset-admin.sh`):
+- اگر کاربر وجود داشته باشد: رمزش را عوض می‌کند، حسابش را فعال (`is_active=1`) و توکن‌های دعوت را باطل می‌کند.
+- اگر وجود نداشته باشد: یک حساب `owner` تازه با همان ایمیل می‌سازد.
+- رمز تصادفی وقتی آرگومان دوم داده نشود یا `--create` باشد تولید می‌شود.
+- مسیر دیتابیس پیش‌فرض `/opt/nexa/data/nexa.db` است؛ با `NEXA_DB=/path/to/nexa.db` قابل تغییر است.
+- در پایان سرویس `nexa` به‌صورت خودکار ری‌استارت می‌شود.
+
+**چند دقیقه‌ای بدون ریپو:** اگر به همین دکمهٔ یک‌خطی نیاز دارید، همین سه خط روی سرور کافی است:
+
+```bash
+sudo /opt/nexa/.venv/bin/python -c "import sqlite3,hashlib,secrets; s=secrets.token_bytes(16); dk=hashlib.pbkdf2_hmac('sha256', b'NewStrongPassword123!', s, 240000); print(f'pbkdf2_sha256\$240000\${s.hex()}\${dk.hex()}')"
+# خروجی را بردارید و در جدول users جایگزین کنید:
+sudo sqlite3 /opt/nexa/data/nexa.db "UPDATE users SET password_hash='<خروجی-بالا>', is_active=1 WHERE email='admin@insta.amirrezasalehi.ir';"
+sudo systemctl restart nexa
+```
+
+## ۶.۱) بکاپ و بازیابی
 
 ```bash
 # بکاپ
