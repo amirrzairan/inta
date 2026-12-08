@@ -38,7 +38,7 @@ jobs:
       - name: Shell check
         run: |
           sudo apt-get update && sudo apt-get install -y shellcheck
-          shellcheck -S error install.sh install-from-github.sh update.sh deploy-to-github.sh publish-to-github.sh
+          shellcheck -S error install.sh install-from-github.sh update.sh deploy-to-github.sh publish-to-github.sh deploy/auto-update/arst-auto-update.sh deploy/auto-update/install.sh
 
       - name: Boot smoke test
         run: |

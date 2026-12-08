@@ -39,6 +39,30 @@ sudo /opt/nexa/update.sh
 
 > سرویس همیشه از **`/opt/nexa`** اجرا می‌شود (نه از `~/nexa`). `git pull` در پوشهٔ خانگی فرونت‌اند/بک‌اند در حال اجرا را به‌روز نمی‌کند.
 
+### به‌روزرسانی کاملاً خودکار (پیشنهادی) — Arst Auto-Update
+
+به‌جای اجرای دستی `update.sh` بعد از هر انتشار از Arena/گیت‌هاب، یک **systemd timer** روی سرور هر ۵ دقیقه `origin/main` را چک می‌کند؛ اگر کد جدیدی منتشر شده باشد همان مراحل (بکاپ ← reset ← pip در صورت تغییر requirements ← ری‌استارت ← health check) را خودبه‌خود انجام می‌دهد. هیچ کلید/secret در گیت‌هاب لازم نیست — سرور فقط pull می‌کند.
+
+نصب یک‌باره (روی سرور، داخل همان clone):
+
+```bash
+cd /opt/nexa && git fetch && git reset --hard origin/main
+sudo bash deploy/auto-update/install.sh
+```
+
+و بعد نیازی به هیچ دستور دیگری نیست — هر merge/push روی `main` (از Arena یا گیت‌هاب، از جمله انتشار v2.x) حداکثر ظرف ~۵ دقیقه روی سرور می‌نشیند.
+
+| دستور | کار |
+|---|---|
+| `journalctl -u arst-auto-update -f` | تماشای لاگ بررسی/استقرار |
+| `sudo systemctl start arst-auto-update.service` | اجرای فوری (بدون انتظار ۵ دقیقه) |
+| `systemctl list-timers arst-auto-update.timer` | زمان اجرای بعدی |
+| `sudo systemctl disable --now arst-auto-update.timer` | غیرفعال‌کردن آپدیت خودکار |
+
+جزئیات: فایل‌ها در `deploy/auto-update/` (اسکریپت + سرویس + تایمر). اسکریپت قفل `flock` دارد (دو نمونهٔ هم‌زمان اجرا نمی‌شوند)، قبل از هر استقرار از `data/backups/` بکاپ می‌گیرد و فقط وقتی `requirements.txt` تغییر کرده باشد pip را اجرا می‌کند. شکست health check در لاگ `journalctl -t arst-auto-update` ثبت می‌شود.
+
+> جایگزین: اگر ترجیح می‌دهید استقرار با هر push فوراً و از طریق گیت‌هاب اکشن انجام شود (به‌جای پولینگ)، یک workflow با کلید SSH خصوصی در GitHub Secrets لازم است. پولینگ پیشنهادی ماست چون هیچ secret جدیدی نمی‌سازد و حتی پشت firewall/NAT هم کار می‌کند.
+
 ### اگر «ورود» کار نمی‌کند یا رمز را فراموش کردید — بازیابی کامل
 
 قدم اول، تشخیص خودکار (permission نمی‌خواهد root لازم نیست مگر همین‌طور که هست):

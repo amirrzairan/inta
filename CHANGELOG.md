@@ -16,6 +16,13 @@
 ### Notes
 - هر دو رابط روی یک دیتابیس و یک مجموعه API کار می‌کنند؛ مهاجرت می‌تواند صفحه‌به‌صفحه باشد. پرچم‌ها و مسیرهای قبلی بدون تغییرند.
 
+## [1.7.1] — 2026-12-08
+
+### Added — fully automatic server deploys (Arst Auto-Update)
+- `deploy/auto-update/`: a systemd timer that polls `origin/main` every 5 minutes and deploys automatically when it moved (backup to `data/backups/` → `git reset --hard origin/main` → `pip install` only when requirements changed → `systemctl restart nexa` → `/healthz` loop, `flock`-guarded, logs to `journalctl -t arst-auto-update`).
+- One-command installer: `sudo bash deploy/auto-update/install.sh` — no GitHub secrets or inbound ports needed. After installing, every merge/push to `main` (from Arena or GitHub) lands on the server within ~5 minutes.
+- CI now shellchecks the new scripts; deployment doc extended with the new section ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+
 ## [1.7.0] — 2026-12-08
 
 ### Added — bot-grade automation for every messenger

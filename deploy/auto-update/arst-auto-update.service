@@ -1,0 +1,9 @@
+[Unit]
+Description=ARST auto-update check (git fetch + deploy on new main)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/arst-auto-update.sh
+Nice=10
