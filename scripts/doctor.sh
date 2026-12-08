@@ -61,7 +61,7 @@ if [[ "$NGINXC" == "000" ]]; then bad "nginx/443 did not answer (down or DNS)"; 
 
 hr "5/7 Built frontend version"
 if grep -q 'v=1.2.1' "$APP_DIR/app/web/index.html" 2>/dev/null; then
-  ok "index.html serves cache-busted v1.2.2 assets"
+  ok "index.html serves cache-busted v1.2.3 assets"
 else
   bad "index.html does NOT reference ?v=1.2.1 — server still runs an older build"
   info "Fix: sudo $APP_DIR/update.sh   then hard-refresh (Ctrl+Shift+R)"

@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.2.3] — 2026-12-08
+
+### Fixed
+- **`scripts/reset-admin.sh` could not create a missing account**: the raw `INSERT INTO users ...` omitted `created_at`, which has only a client-side (SQLAlchemy) default, so SQLite rejected it (`NOT NULL constraint failed: users.created_at`) — exactly the user's situation (owner account never existed on the VPS). The script now sets `created_at` in SQLAlchemy's naive-UTC format, matching existing rows.
+
+### Verified (full recovery rehearsal on a scratch instance)
+- Reproduced the production symptom: fresh install, credentials unknown → `POST /api/auth/login` → **HTTP 401**.
+- `reset-admin.sh amirrza2000@yahoo.com '<password>'` → account created; login → **200**, `/auth/me` returns the owner; wrong password still → **401**.
+- `reset-admin.sh <new-email> --create` → random password printed; login with it → **200**.
+- Note: this script path is the only recovery for the "ورود ناموفق" symptom; the frontend cannot bypass a 401.
+
 ## [1.2.2] — 2026-12-08
 
 ### Changed / Added (login recovery — screenshot showed persistent "Sign-in failed" with the new build)

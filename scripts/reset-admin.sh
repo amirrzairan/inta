@@ -34,6 +34,7 @@ import hmac
 import secrets
 import sqlite3
 import sys
+from datetime import datetime, timezone
 
 db_path, email, arg2 = sys.argv[1], sys.argv[2].strip().lower(), sys.argv[3]
 
@@ -60,9 +61,12 @@ try:
         action = "updated"
         role = row["role"]
     else:
+        # created_at has only a client-side (ORM) default, so raw SQL must set it;
+        # match SQLAlchemy's naive-UTC format: YYYY-MM-DD HH:MM:SS.ffffff
+        now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S.%f')
         db.execute(
-            "INSERT INTO users (email, name, password_hash, role, is_active, avatar_color) VALUES (?, ?, ?, 'owner', 1, '#6366f1')",
-            (email, email.split("@")[0], pw_hash),
+            "INSERT INTO users (email, name, password_hash, role, is_active, avatar_color, created_at) VALUES (?, ?, ?, 'owner', 1, '#6366f1', ?)",
+            (email, email.split("@")[0], pw_hash, now),
         )
         action = "created"
         role = "owner"
