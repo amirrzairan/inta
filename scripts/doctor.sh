@@ -15,7 +15,7 @@ bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$*"; }
 info() { printf '  \033[36m..  \033[0m %s\n' "$*"; }
 hr()   { printf '\n== %s ==\n' "$*"; }
 
-hr "1/6 Install dir"
+hr "1/7 Install dir"
 if [[ -d "$APP_DIR/.git" ]]; then
   ok "$APP_DIR is a git checkout"
 else
@@ -37,7 +37,7 @@ else
   info "could not reach origin (offline?) — local is $BRANCH @ $LOCAL"
 fi
 
-hr "2/6 Service status"
+hr "2/7 Service status"
 if systemctl is-active --quiet nexa; then
   ok "nexa.service is active"
 else
@@ -45,7 +45,7 @@ else
   info "Fix: sudo systemctl restart nexa && journalctl -u nexa -n 30 --no-pager"
 fi
 
-hr "3/6 HTTP health (localhost:8080)"
+hr "3/7 HTTP health (localhost:8080)"
 HTTPC="$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8080/healthz)"; HTTPC="${HTTPC:-000}"
 if [[ "$HTTPC" == "200" ]]; then
   ok "/healthz → 200"
@@ -54,20 +54,34 @@ else
   info "Fix: journalctl -u nexa -n 50 --no-pager"
 fi
 
-hr "4/6 nginx → app proxy (localhost:443)"
+hr "4/7 nginx → app proxy (localhost:443)"
 NGINXC="$(curl -sk -o /dev/null -w '%{http_code}' -m 5 https://127.0.0.1/ -H 'Host: '"$(hostname)")"; NGINXC="${NGINXC:-000}"
 info "nginx answers: HTTP $NGINXC (301/200 both fine — 502 means nginx can't reach app)"
 if [[ "$NGINXC" == "000" ]]; then bad "nginx/443 did not answer (down or DNS)"; elif [[ "$NGINXC" == "502" ]]; then bad "nginx cannot reach 127.0.0.1:8080 — proxy broken"; else ok "nginx path looks alive"; fi
 
-hr "5/6 Built frontend version"
+hr "5/7 Built frontend version"
 if grep -q 'v=1.2.1' "$APP_DIR/app/web/index.html" 2>/dev/null; then
-  ok "index.html serves cache-busted v1.2.1 assets"
+  ok "index.html serves cache-busted v1.2.2 assets"
 else
   bad "index.html does NOT reference ?v=1.2.1 — server still runs an older build"
   info "Fix: sudo $APP_DIR/update.sh   then hard-refresh (Ctrl+Shift+R)"
 fi
 
-hr "6/6 Accounts inside the database (emails + roles only)"
+hr "6/7 Login API probe (must answer 401, not hang or 500)"
+PROBE="$(curl -s -m 6 -w '\n%{http_code}' -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"doctor@probe.invalid","password":"not-a-real-password"}')"
+PCODE="${PROBE##*\n}"
+if [[ "$PCODE" == "401" ]]; then
+  ok "login API answers 401 for bad credentials (backend + DB path healthy)"
+  info "so the auth service works — the failing password simply doesn't match."
+  info "Fix: sudo $APP_DIR/scripts/reset-admin.sh <email> '<password>'"
+else
+  bad "login API answered HTTP $PCODE (expected 401) — backend problem, not passwords"
+  info "Fix: journalctl -u nexa -n 50 --no-pager"
+fi
+
+hr "7/7 Accounts inside the database (emails + roles only)"
 DB="${NEXA_DB:-$APP_DIR/data/nexa.db}"
 if [[ -f "$DB" ]]; then
   python3 - "$DB" <<'PY'

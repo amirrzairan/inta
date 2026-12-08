@@ -1,7 +1,7 @@
 /* Nexa Social Suite — Core: state · i18n · icons · API · charts · helpers */
 'use strict';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.2';
 
 const NX = {
   lang: localStorage.getItem('nexa.lang') || 'fa',

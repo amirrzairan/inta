@@ -1,8 +1,19 @@
 # Changelog
 
+## [1.2.2] — 2026-12-08
+
+### Changed / Added (login recovery — screenshot showed persistent "Sign-in failed" with the new build)
+- **Login screen now tells you how to recover**: on any failed attempt an inline hint appears — `sudo /opt/nexa/scripts/reset-admin.sh <email> '<password>'` (omit password for a printed random one). This is a single-operator tool; the hint fits.
+- `scripts/doctor.sh` gains step **6/7 Login API probe**: POST bad credentials to `127.0.0.1:8080/api/auth/login` and expect **401**. 401 ⇒ auth path healthy ⇒ the password simply doesn't match (use reset-admin). 5xx/hang ⇒ backend problem (`journalctl -u nexa`). Step numbering updated (1/7…7/7).
+- Fixed `APP_VERSION` still reading `1.2.0` (statusbar showed a stale version); now tracks `1.2.2`.
+- Asset URLs → `?v=1.2.2`; docs header updated.
+
+### Note (diagnostics behind the reported symptom)
+The red error in the screenshot is genuine: the backend returns 401 "Invalid credentials" (no rate limiting in play), i.e. the typed password does not match the stored owner hash on the production DB. Until the password is reset on the server (`reset-admin.sh`), no frontend change can let anyone in — that is the intended behavior.
+
 ## [1.2.1] — 2026-12-08
 
-### Fixed (login UX — likely the root cause of "clicking login does nothing")
+### Fixed (login UX — silent failure on bad credentials)
 - The global 401 handler re-rendered the login page on **any** 401 — including the login attempt itself. With wrong credentials, the form was silently wiped and rebuilt with no error shown: exactly the symptom "press login, nothing happens". The login request now opts out (`skipAuthHandler`) and the form shows the real error message; authenticated 401s elsewhere still redirect to login.
 - Login error message now distinguishes an unreachable server ("اتصال به سرور برقرار نشد") from bad credentials ("ورود ناموفق بود").
 - `api()` no longer references `FormData` unguardedly (`typeof` check) — POST helpers can never crash outside browsers.

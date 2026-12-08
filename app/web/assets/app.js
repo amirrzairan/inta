@@ -218,6 +218,11 @@ function renderLogin() {
             <label class="field"><span>${esc(t('password'))}</span><input id="login-password" class="input input-lg" type="password" placeholder="••••••••" required autocomplete="current-password"></label>
             <button class="btn btn-primary btn-block btn-lg" type="submit" id="login-submit"><span class="btn-label">${esc(t('login_btn'))}</span>${icon('chevron_left', 16)}</button>
             <p class="login-error" id="login-error" role="alert"></p>
+            <div class="login-hint hidden" id="login-hint" role="note">
+              ${NX.lang === 'fa'
+                ? 'اگر رمز را فراموش کرده‌اید، روی سرور اجرا کنید:<br><code>sudo /opt/nexa/scripts/reset-admin.sh ' + LOGIN_PREFILL_EMAIL + '</code>'
+                : 'Forgot the password? Run on the server:<br><code>sudo /opt/nexa/scripts/reset-admin.sh ' + LOGIN_PREFILL_EMAIL + '</code>'}
+            </div>
           </form>
           <p class="login-foot">${icon('shield', 13)} ${NX.lang === 'fa' ? 'اتصال امن · رمزنگاری پایان‌به‌پایان در انتقال' : 'Secure connection · TLS in transit'}</p>
         </div>
@@ -240,6 +245,8 @@ function renderLogin() {
       saveState();
       renderShell();
     } catch (err) {
+      const hint = document.getElementById('login-hint');
+      if (hint) hint.classList.remove('hidden');
       const msg = String(err?.message || err);
       const isNetwork = /Failed to fetch|NetworkError|fetch|timeout|HTTP 5/i.test(msg);
       errEl.textContent = isNetwork
