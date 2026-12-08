@@ -12,6 +12,27 @@ from .seed import log_activity
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
 
+@router.post("/{account_id}/send-test")
+async def send_test(account_id: int, request: Request, claims: dict = Depends(current_claims)):
+    """Send one test message through the account's connector (verifies the real delivery path)."""
+    db = SessionLocal()
+    try:
+        account = db.get(Account, account_id)
+        if not account:
+            raise HTTPException(status_code=404, detail="Account not found")
+        data = await request.json()
+        to = (data.get("to") or "").strip()
+        text = (data.get("text") or "").strip()[:500]
+        if not to or not text:
+            raise HTTPException(status_code=400, detail="Both 'to' and 'text' are required")
+        connector = for_account(account)
+        res = connector.send(to, text)
+        log_activity(db, claims["email"], "account.send_test", f"{account.platform} → {to}: {res.ok}", "success" if res.ok else "warning")
+        return {"ok": res.ok, "detail": res.detail}
+    finally:
+        db.close()
+
+
 @router.get("")
 def list_accounts(claims: dict = Depends(current_claims)):
     db = SessionLocal()
@@ -42,7 +63,7 @@ async def create_account(request: Request, claims: dict = Depends(current_claims
     bridge_url = data.get("bridge_url", "")
     bridge_token = data.get("bridge_token", "")
     meta = data.get("meta", {})
-    if platform not in ("instagram", "whatsapp", "telegram"):
+    if platform not in ("instagram", "whatsapp", "telegram", "facebook", "discord", "slack", "bale", "rubika", "eitaa", "soroush"):
         raise HTTPException(status_code=400, detail="Invalid platform")
     db = SessionLocal()
     try:
