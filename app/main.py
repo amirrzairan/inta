@@ -22,11 +22,65 @@ from fastapi.concurrency import run_in_threadpool
 from .api_webhooks import handle_telegram, handle_instagram, handle_whatsapp, handle_bridge, verify_meta_signature
 
 
+def _sync_owner_from_env() -> None:
+    """One-time owner bootstrap driven by .env (NEXA_OWNER_RESET_ON_BOOT=1).
+
+    Lets an operator set the owner credentials from the server environment
+    without touching the database. It is intentionally explicit: without the
+    flag the function does nothing. Remove the flag (and ideally the
+    password) from .env after the first successful login.
+    """
+    if os.environ.get("NEXA_OWNER_RESET_ON_BOOT") != "1":
+        return
+    import logging
+
+    email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    password = os.environ.get("ADMIN_PASSWORD", "")
+    if not email or not password:
+        logging.getLogger("nexa").warning("NEXA_OWNER_RESET_ON_BOOT=1 but ADMIN_EMAIL/ADMIN_PASSWORD missing — skipping owner reset")
+        return
+
+    from .db import SessionLocal, User
+    from .seed import hash_password, log_activity
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email).first()
+        pw_hash = hash_password(password)
+        if user:
+            user.password_hash = pw_hash
+            user.role = "owner"
+            user.is_active = True
+            user.invite_token = None
+            user.invite_expires = None
+            action = "updated"
+        else:
+            user = User(
+                email=email,
+                name=os.environ.get("ADMIN_NAME", "Owner"),
+                password_hash=pw_hash,
+                role="owner",
+                is_active=True,
+                avatar_color="#6366f1",
+            )
+            db.add(user)
+            action = "created"
+        db.commit()
+        log_activity(db, email, "auth.owner_reset", f"Owner account {action} via NEXA_OWNER_RESET_ON_BOOT", "warning")
+        logging.getLogger("nexa").warning(
+            "Owner account %s via env bootstrap. REMOVE NEXA_OWNER_RESET_ON_BOOT and ADMIN_PASSWORD from .env now, then restart.",
+            action,
+        )
+    finally:
+        db.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Bootstrap DB + seed + scheduler
     ensure_schema()
     init_db()
+    _sync_owner_from_env()
     scheduler = start_scheduler()
     app.state.scheduler = scheduler
     app.state.meta_secret = os.environ.get("META_WEBHOOK_SECRET", "nexa_demo_secret")

@@ -233,6 +233,7 @@ button { font-family: inherit; }
 .login-title { font-size: 1.5rem; font-weight: 800; }
 .login-tag { font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; color: var(--text-muted); }
 .login-sub { color: var(--text-muted); font-size: .87rem; margin-bottom: 1.25rem; }
+.login-domain { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; color: var(--primary); background: var(--primary-soft); border: 1px solid var(--border); border-radius: 999px; padding: .2rem .7rem; margin: .35rem 0 .6rem; }
 .login-form { display: flex; flex-direction: column; gap: .75rem; }
 .login-error { color: var(--danger); font-size: .82rem; min-height: 1.2em; }
 .login-lang { position: absolute; top: 1rem; inset-inline-end: 1rem; }

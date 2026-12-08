@@ -162,9 +162,26 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 - [ ] لاگ‌ها: `journalctl -u nexa -f` و دسترسی فقط برای root/adm
 - [ ] Bridge اگر فعال است، فقط لوپ‌بک (9099) و `X-Bridge-Token` قوی
 
-## ۶) بازیابی رمز مدیر (وقتی رمز را گم کرده‌اید)
+## ۶) تنظیم یا بازیابی رمز مدیر
 
-> رمز مدیر فقط یک‌بار در خروجی نصب چاپ می‌شود. `ADMIN_PASSWORD` در `.env` فقط برای **اولین boot** استفاده می‌شود؛ تغییر آن بعداً هیچ اثری ندارد. اگر رمز را گم کردید:
+دو راه پشتیبانی‌شده (رمز هرگز داخل کد یا ریپو نیست):
+
+### الف) با `.env` روی سرور (ریست در اولین boot)
+```bash
+sudo nano /opt/nexa/.env
+```
+این سه خط را اضافه کنید:
+```
+ADMIN_EMAIL=amirrza2000@yahoo.com
+ADMIN_PASSWORD=Amir@1380
+NEXA_OWNER_RESET_ON_BOOT=1
+```
+بعد: `sudo systemctl restart nexa` → وارد شوید → **فوراً این سه خط را از `.env` پاک کنید** و دوباره `sudo systemctl restart nexa` بزنید. (این مکانیزم یک‌بارمصرف است و فقط با فلگ `NEXA_OWNER_RESET_ON_BOOT=1` فعال می‌شود.)
+
+> نکته: `.env` فقط برای root/readable مالک سرویس است (chmod 600). بعد از ریست، رمز داخل آن نماند.
+
+### ب) با اسکریپت `scripts/reset-admin.sh` (بدون نیاز به ریستارت env)
+اگر رمز را گم کردید:
 
 ```bash
 # رمز تصادفی جدید می‌سازد و روی همان ایمیل owner تنظیم می‌کند:
