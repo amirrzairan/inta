@@ -1,6 +1,6 @@
 # Nexa Social Suite — مرجع استقرار و API
 
-> آخرین بروزرسانی: v1.1.5 · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
+> آخرین بروزرسانی: v1.2.0 · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
 
 ## ۰) پیش‌نیازها
 
@@ -88,7 +88,7 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
 
-## ۴) مرجع API (v1.1.0)
+## ۴) مرجع API (v1.2.0)
 
 احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
 
