@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.0] — 2026-12-08
+
+### Fixed — main dashboard (UI 2.0 "Aurora Cockpit") data, cache & routing
+- **`/v2/state` → `/api/v2/state`**: UI 2.0 fetched a non-existent path (404 from the `/v2` static mount) and silently fell back to demo data for everyone — now it reads the live aggregated snapshot (same SQLite as the classic panel) and renders real accounts, conversations, posts, rules, metrics and activity.
+- **Stale token handling**: a `401` from the state endpoint now clears `localStorage.nexa.token` and falls back to honest demo mode instead of showing fake data as if it were live.
+- **`/` redirects to `/v2/`**: the main dashboard is the Aurora Cockpit; the classic panel is served at **`/classic/` (`/classic`)** with all hash routes intact. Cross-links updated (v2 sidebar/settings/palette → `/classic`; classic topbar keeps its «UI 2.0» button).
+- **Cache-Control everywhere**: responses without explicit cache headers now get `no-cache` (uploads under `/media` get `public, max-age=3600`) — browsers no longer show a stale front-end after updates (the recurring post-deploy breakage).
+- **Safari compat**: `-webkit-backdrop-filter` added alongside the standard property in both themes.
+
+### Docs
+- README badge/sections and this file. Version bumped to 2.1.0.
+
 ## [2.0.0] — 2026-12-08
 
 ### Added — ARST 2.0 · UI 2 (Aurora Cockpit)

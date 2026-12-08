@@ -5,7 +5,7 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import BASE_DIR, WEB_DIR, DATA_DIR, HOST, PORT
@@ -100,7 +100,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="ARST API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="2.1.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [
@@ -117,6 +117,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def cache_control_middleware(request: Request, call_next):
+    response = await call_next(request)
+    # Never let browsers heuristically cache app HTML/CSS/JS — stale
+    # front-ends after an update are the #1 production complaint.
+    # Uploaded media may be cached briefly; everything else must revalidate.
+    if "cache-control" not in response.headers:
+        if request.url.path.startswith("/media"):
+            response.headers["Cache-Control"] = "public, max-age=3600"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
+    return response
 
 # Mount static assets and SPA fallback
 WEB_ASSETS = WEB_DIR / "assets"
@@ -140,11 +154,17 @@ async def root_health():
     return {"status": "ok", "timestamp": utcnow().isoformat()}
 
 
-@app.get("/")
-async def spa_fallback(request: Request):
+@app.get("/", include_in_schema=False)
+async def root_redirect():
+    # The main dashboard is the ARST cockpit (UI 2.0) since v2.1.0.
+    return RedirectResponse(url="/v2/", status_code=302)
+
+
+@app.get("/classic", include_in_schema=False)
+async def classic_panel():
+    # Legacy panel kept at /classic (hash-routed SPA, same codebase as before).
     html_file = WEB_DIR / "index.html"
     if html_file.exists():
-        # HTML must always be revalidated so browsers pick up new asset ?v= URLs
         return FileResponse(html_file, headers={"Cache-Control": "no-cache"})
     return HTMLResponse(
         "<html><body><h1>ARST</h1><p>API server running. SPA assets missing.</p></body></html>"
