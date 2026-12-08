@@ -139,7 +139,7 @@ def _seed_demo(db: Session) -> None:
     ])
 
     db.add_all([
-        Automation(name="قیمت و پکیج", account_id=ig.id, trigger_type="keyword",
+        Automation(name="قیمت و پکیج", account_id=None, trigger_type="keyword",
                    keywords=["قیمت", "پکیج", "price", "cost"],
                    reply="سلام! قیمت پکیج ماهانه ۴۹ یورو هست. برای جزئیات بیشتر به وب‌سایت مراجعه کنید یا همین‌جا بپرسید.",
                    active=True),

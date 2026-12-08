@@ -18,6 +18,7 @@ from .api_users import router as users_router
 from .api_accounts import router as accounts_router
 from .api_inbox import router as inbox_router
 from .api_content import router as content_router
+from fastapi.concurrency import run_in_threadpool
 from .api_webhooks import handle_telegram, handle_instagram, handle_whatsapp, handle_bridge, verify_meta_signature
 
 
@@ -90,10 +91,17 @@ app.include_router(content_router)
 # Webhook endpoints
 @app.post("/api/webhooks/telegram/{token}")
 async def webhook_telegram(token: str, request: Request):
-    # In real deployment, token matches secret_token from config
+    # Verify Telegram's secret token (X-Telegram-Bot-Api-Secret-Token header).
+    import os
+
+    expected = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
+    if expected:
+        provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "") or token
+        import hmac as _hmac
+
+        if not _hmac.compare_digest(provided, expected):
+            raise HTTPException(status_code=403, detail="Invalid secret token")
     payload = await request.json()
-    # Find account by token or handle
-    # For demo, we use the first telegram account
     from .db import SessionLocal, Account
 
     db = SessionLocal()
@@ -101,7 +109,21 @@ async def webhook_telegram(token: str, request: Request):
     db.close()
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
-    return handle_telegram(request, account, payload)
+    return await run_in_threadpool(handle_telegram, request, account, payload)
+
+
+@app.get("/api/webhooks/meta")
+async def webhook_meta_verify(request: Request):
+    """Meta webhook verification handshake (hub.challenge)."""
+    import os
+
+    params = request.query_params
+    verify_token = os.environ.get("META_VERIFY_TOKEN", "nexa_verify_token")
+    if params.get("hub.mode") == "subscribe" and params.get("hub.verify_token") == verify_token:
+        from fastapi.responses import PlainTextResponse
+
+        return PlainTextResponse(params.get("hub.challenge", ""))
+    raise HTTPException(status_code=403, detail="Verification failed")
 
 
 @app.post("/api/webhooks/meta")
@@ -114,7 +136,9 @@ async def webhook_meta(request: Request):
     object_type = data.get("object", "")
     entry = data.get("entry", [{}])[0]
     platform = entry.get("field", "")
-    # Find account
+    # Fallback: instagram/whatsapp events differ; route by object type too.
+    if not platform:
+        platform = "instagram" if object_type == "instagram" else ("whatsapp" if object_type == "whatsapp_business_account" else "")
     from .db import SessionLocal, Account
 
     db = SessionLocal()
@@ -123,9 +147,9 @@ async def webhook_meta(request: Request):
     if not account:
         return {"ok": True}
     if platform == "instagram":
-        return handle_instagram(request, account, data)
+        return await run_in_threadpool(handle_instagram, request, account, data)
     elif platform == "whatsapp":
-        return handle_whatsapp(request, account, data)
+        return await run_in_threadpool(handle_whatsapp, request, account, data)
     return {"ok": True}
 
 
@@ -133,13 +157,21 @@ async def webhook_meta(request: Request):
 async def webhook_bridge(token: str, request: Request):
     payload = await request.json()
     from .db import SessionLocal, Account
+    from .config import decrypt
 
     db = SessionLocal()
-    account = db.query(Account).filter(Account.mode == "bridge", Account.bridge_token == token).first()
-    db.close()
+    try:
+        # bridge_token is stored Fernet-encrypted; compare after decrypt.
+        account = next(
+            (a for a in db.query(Account).filter(Account.mode == "bridge").all()
+             if (decrypt(a.bridge_token) or "") == token and token),
+            None,
+        )
+    finally:
+        db.close()
     if not account:
         raise HTTPException(status_code=403, detail="Invalid bridge token")
-    return handle_bridge(request, account, payload)
+    return await run_in_threadpool(handle_bridge, request, account, payload)
 
 
 if __name__ == "__main__":

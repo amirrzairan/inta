@@ -10,8 +10,8 @@ services:
       DATABASE_URL: sqlite:////srv/nexa/data/nexa.db
     volumes:
       - nexa-data:/srv/nexa/data
-    expose:
-      - "8080"
+    ports:
+      - "127.0.0.1:8080:8080"   # loopback only; put your TLS proxy in front
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
       interval: 30s

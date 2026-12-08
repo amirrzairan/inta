@@ -70,7 +70,9 @@ docker compose --profile bridge up -d
 | `JWT_SECRET` | خودکار | اگر نباشد در `data/secrets.env` ساخته می‌شود |
 | `FERNET_KEY` | خودکار | کلید رمزنگاری توکن‌های پلتفرم |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | `admin@nexa.local` / `ChangeMe123!` | فقط اولین boot؛ بعد از آن نادیده گرفته می‌شود |
-| `META_WEBHOOK_SECRET` | `nexa_demo_secret` | secret وبهوک متا را حتماً عوض کنید |
+| `META_WEBHOOK_SECRET` | `nexa_demo_secret` | secret امضای وبهوک متا — حتماً عوض کنید |
+| `META_VERIFY_TOKEN` | `nexa_verify_token` | برای handshake اولیهٔ متا (hub.challenge) |
+| `TELEGRAM_WEBHOOK_SECRET` | — | اگر تنظیم شود، هدر `X-Telegram-Bot-Api-Secret-Token` الزامی است |
 | `NEXA_DATA_DIR` | `./data` | مسیر داده (دیتابیس، مدیا، secrets) |
 
 ## ۴) مرجع API (v1.1.0)
