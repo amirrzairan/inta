@@ -57,7 +57,7 @@ class Base(DeclarativeBase):
 
 
 # ---------------------------------------------------------------------------
-# Models (10 tables)
+# Models
 # ---------------------------------------------------------------------------
 
 
@@ -224,6 +224,23 @@ class Setting(Base):
 
     key: Mapped[str] = mapped_column(String(120), primary_key=True)
     value: Mapped[str] = mapped_column(Text, default="")
+
+
+class WebsiteMessage(Base):
+    """Contact requests submitted from the public landing page."""
+
+    __tablename__ = "website_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    company: Mapped[str] = mapped_column(String(160), default="")
+    topic: Mapped[str] = mapped_column(String(32), default="demo", index=True)
+    message: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(24), default="new", index=True)
+    ip_hash: Mapped[str] = mapped_column(String(64), default="")
+    user_agent: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 # ---------------------------------------------------------------------------

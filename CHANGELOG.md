@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.2.0] — 2026-12-08
+
+### Added — public website
+- **Professional RTL landing at `/`**: responsive product hero, live cockpit preview, platform coverage, feature/workflow/security sections, blog previews, CTAs and complete footer/navigation. Dashboard access remains explicit at `/v2/` (`/dashboard` alias) and login/classic panel at `/classic` (`/login` alias).
+- **Blog at `/blog`**: three practical long-form guides covering unified inbox operations, Official API vs Bridge, and human-friendly automation.
+- **Contact page at `/contact`**: accessible, validated form connected to `POST /api/public/contact`; submissions are spam-trapped, rate-limited, privacy-hashed and persisted in the new `website_messages` SQLite table. Owner/admin retrieval endpoint: `GET /api/public/contact/messages`.
+
+### Changed — channel connection UX
+- Rebuilt add/edit channel dialogs with proper styled controls, staged information architecture, dynamic per-platform ID guidance, Official/Bridge summaries, relevant-field visibility, secure token reveal controls and responsive bottom-sheet behavior on phones.
+- Modal confirmation now uses native form validation; required fields can no longer be bypassed by clicking the footer button.
+- Aurora's channel picker now opens the real secure connector form in the classic operations panel instead of showing a success-like demo toast.
+- Dashboard logos link back to the public website. Version bumped to 2.2.0.
+
 ## [2.1.0] — 2026-12-08
 
 ### Fixed — main dashboard (UI 2.0 "Aurora Cockpit") data, cache & routing

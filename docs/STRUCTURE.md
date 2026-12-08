@@ -38,7 +38,7 @@ nexa/
 ├── app/
 │   ├── main.py                ساخت اپ، CORS، mount استاتیک/مدیا، SPA fallback، lifespan، /healthz ریشه
 │   ├── config.py              مسیرها، بوت‌استرپ JWT/Fernet در data/secrets.env، current_claims، encrypt/decrypt
-│   ├── db.py                  Base + 10 مدل + utcnow + get_db + ensure_schema (مهاجرت سبک additive)
+│   ├── db.py                  Base + مدل‌ها + utcnow + get_db + ensure_schema (مهاجرت سبک additive)
 │   ├── seed.py                PBKDF2 (۲۴۰هزار دور) + verify + init_db + داده دمو
 │   │
 │   ├── api_auth.py            login، me، overview (آمار واقعی)، activity، /api/healthz
@@ -47,6 +47,7 @@ nexa/
 │   ├── api_inbox.py           گفتگوها/پیام‌ها/پاسخ/وضعیت/مخاطبین
 │   ├── api_content.py         پست/زمان‌بندی/تقویم، اتوماسیون CRUD، آپلود مدیا، تحلیل، تنظیمات، استودیو AI
 │   ├── api_webhooks.py        هندلرهای تلگرام/متا/Bridge + نرمال‌سازی به مخاطب/گفتگو/اتوماسیون
+│   ├── api_public.py          فرم تماس سایت عمومی + ضداسپم/rate limit + دسترسی مدیریتی پیام‌ها
 │   │
 │   ├── connectors/__init__.py ۴ کانکتور + SendResult + for_account() (Strategy)
 │   ├── services/automation.py match_rules()، ai_reply()، generate_post()، welcome_text()
@@ -54,7 +55,9 @@ nexa/
 │   ├── services/webhooks.py   نرمال‌سازی وبهوک‌ها → upsert مخاطب/گفتگو + پاسخ خودکار
 │   │
 │   └── web/
-│       ├── index.html         پوسته HTML، فاوآیکون SVG، بارگذاری اسکریپت‌ها (بدون CDN)
+│       ├── index.html         پوسته پنل کلاسیک در `/classic`
+│       ├── site/              سایت عمومی `/` + وبلاگ `/blog` + تماس `/contact` (HTML/CSS/JS بدون build)
+│       ├── v2/                کابین Aurora در `/v2/`
 │       └── assets/
 │           ├── core.js        NX (state)، I18N (~۱۲۰ کلید × ۲ زبان)، icon() (۴۰+ SVG آیکون)، esc()،
 │           │                  api() با مدیریت 401، toast/modal/confirmModal/copyText، فرمت عدد/تاریخ،
@@ -146,7 +149,7 @@ for_account(account) ── mode=bridge ──▶ BridgeConnector      (HTTP + X
 ```
 همه یک قرارداد دارند: `send()` و در صورت پشتیبانی `publish()`/`broadcast()`/`status()` با خروجی یکسان `SendResult{ok, detail, raw}`. لایه‌های بالاتر از پلتفرم بی‌خبرند.
 
-## ۴) مدل داده (۱۰ جدول)
+## ۴) مدل داده
 | جدول | ستون‌های کلیدی | نکته |
 |---|---|---|
 | users | id, email, name, password_hash, role, is_active, avatar_color, invite_token, invite_expires, last_login, created_by, created_at | رمز PBKDF2؛ توکن دعوت یک‌بارمصرف |
@@ -159,6 +162,7 @@ for_account(account) ── mode=bridge ──▶ BridgeConnector      (HTTP + X
 | metrics | id, account_id→, day, followers, reach, engagement, messages | سری زمانی روزانه، یکتا (account, day) |
 | activity_log | id, actor, action, detail, level, created_at | سطح: info/success/warning |
 | settings | key, value | کلید-مقدار |
+| website_messages | id, name, email, company, topic, message, status, ip_hash, user_agent, created_at | درخواست‌های فرم تماس سایت؛ IP فقط به‌صورت hash نگهداری می‌شود |
 
 ## ۵) جریان‌های داده (Sequence)
 ### ۵.۱ پیام ورودی ← پاسخ خودکار

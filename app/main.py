@@ -19,6 +19,7 @@ from .api_accounts import router as accounts_router
 from .api_inbox import router as inbox_router
 from .api_content import router as content_router
 from .api_v2 import router as v2_router
+from .api_public import router as public_router
 from fastapi.concurrency import run_in_threadpool
 from .api_webhooks import handle_telegram, handle_instagram, handle_whatsapp, handle_facebook, handle_slack, handle_bridge, verify_meta_signature, verify_slack_signature
 
@@ -100,7 +101,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="ARST API", version="2.1.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="2.2.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [
@@ -132,10 +133,14 @@ async def cache_control_middleware(request: Request, call_next):
             response.headers["Cache-Control"] = "no-cache"
     return response
 
-# Mount static assets and SPA fallback
+# Mount static assets and public website assets
 WEB_ASSETS = WEB_DIR / "assets"
 if WEB_ASSETS.exists():
     app.mount("/assets", StaticFiles(directory=str(WEB_ASSETS)), name="assets")
+
+WEB_SITE = WEB_DIR / "site"
+if WEB_SITE.exists():
+    app.mount("/site", StaticFiles(directory=str(WEB_SITE)), name="site-assets")
 
 DATA_MEDIA = DATA_DIR / "media"
 DATA_MEDIA.mkdir(parents=True, exist_ok=True)
@@ -154,13 +159,44 @@ async def root_health():
     return {"status": "ok", "timestamp": utcnow().isoformat()}
 
 
-@app.get("/", include_in_schema=False)
-async def root_redirect():
-    # The main dashboard is the ARST cockpit (UI 2.0) since v2.1.0.
+def _site_page(filename: str) -> FileResponse | HTMLResponse:
+    page = WEB_SITE / filename
+    if page.exists():
+        return FileResponse(page, headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(
+        "<html><body><h1>ARST</h1><p>Public website assets are missing.</p></body></html>",
+        status_code=503,
+    )
+
+
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+async def landing_page():
+    return _site_page("index.html")
+
+
+@app.api_route("/blog", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/blog/", methods=["GET", "HEAD"], include_in_schema=False)
+async def blog_page():
+    return _site_page("blog.html")
+
+
+@app.api_route("/contact", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/contact/", methods=["GET", "HEAD"], include_in_schema=False)
+async def contact_page():
+    return _site_page("contact.html")
+
+
+@app.get("/dashboard", include_in_schema=False)
+async def dashboard_redirect():
     return RedirectResponse(url="/v2/", status_code=302)
 
 
-@app.get("/classic", include_in_schema=False)
+@app.get("/login", include_in_schema=False)
+async def login_redirect():
+    return RedirectResponse(url="/classic", status_code=302)
+
+
+@app.api_route("/classic", methods=["GET", "HEAD"], include_in_schema=False)
 async def classic_panel():
     # Legacy panel kept at /classic (hash-routed SPA, same codebase as before).
     html_file = WEB_DIR / "index.html"
@@ -178,6 +214,7 @@ app.include_router(accounts_router)
 app.include_router(inbox_router)
 app.include_router(content_router)
 app.include_router(v2_router)
+app.include_router(public_router)
 
 
 # Webhook endpoints

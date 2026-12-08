@@ -36,7 +36,7 @@ function renderShell() {
   appEl.innerHTML = `
     <div class="shell">
       <aside class="sidebar" id="sidebar" aria-label="Main navigation">
-        <div class="sidebar-brand">${LOGO}<span class="brand-wrap"><span class="brand-name">ARST</span><span class="brand-byline">کاری از امیررضا صالحی</span></span>
+        <div class="sidebar-brand"><a class="sidebar-brand-home" href="/" title="${NX.lang === 'fa' ? 'بازگشت به سایت ARST' : 'Back to ARST website'}">${LOGO}<span class="brand-wrap"><span class="brand-name">ARST</span><span class="brand-byline">کاری از امیررضا صالحی</span></span></a>
           <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="${esc(t('cancel'))}">${icon('x', 18)}</button>
         </div>
         <nav class="sidebar-nav">${navHtml}</nav>

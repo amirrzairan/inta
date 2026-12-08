@@ -1,7 +1,7 @@
 /* ARST — Core: state · i18n · icons · API · charts · helpers */
 'use strict';
 
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 
 const NX = {
   lang: localStorage.getItem('nexa.lang') || 'fa',
@@ -145,6 +145,7 @@ const ICONS = {
   settings: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
   profile: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  eye: '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
   bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
   sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
   moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
@@ -308,12 +309,18 @@ function modal(title, bodyHtml, onConfirm, confirmLabel, opts = {}) {
     el.remove();
     if (onConfirm) onConfirm(values);
   };
+  const forms = [...el.querySelectorAll('form')];
   el.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => el.remove()));
-  el.querySelectorAll('form').forEach(form => form.addEventListener('submit', e => {
+  forms.forEach(form => form.addEventListener('submit', e => {
     e.preventDefault();
+    if (!form.reportValidity()) return;
     finish();
   }));
-  el.querySelector('#modal-confirm').addEventListener('click', finish);
+  el.querySelector('#modal-confirm').addEventListener('click', () => {
+    if (!forms[0]) return finish();
+    if (typeof forms[0].requestSubmit === 'function') forms[0].requestSubmit();
+    else if (forms[0].reportValidity()) finish();
+  });
   document.body.appendChild(el);
   const firstInput = el.querySelector('input, textarea, select');
   if (firstInput) firstInput.focus();
