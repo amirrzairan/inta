@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.2.1] — 2026-12-08
+
+### Fixed (login UX — likely the root cause of "clicking login does nothing")
+- The global 401 handler re-rendered the login page on **any** 401 — including the login attempt itself. With wrong credentials, the form was silently wiped and rebuilt with no error shown: exactly the symptom "press login, nothing happens". The login request now opts out (`skipAuthHandler`) and the form shows the real error message; authenticated 401s elsewhere still redirect to login.
+- Login error message now distinguishes an unreachable server ("اتصال به سرور برقرار نشد") from bad credentials ("ورود ناموفق بود").
+- `api()` no longer references `FormData` unguardedly (`typeof` check) — POST helpers can never crash outside browsers.
+- Asset URLs bumped to `?v=1.2.1`.
+
+### Verification
+- Headless-DOM test against a live server: boot renders login; wrong password → visible error, form preserved; correct password → panel renders, token stored. i18n coverage re-checked (0 missing both languages).
+
 ## [1.2.0] — 2026-12-08
 
 ### Changed (full frontend rebuild — UI/UX only, backend untouched)
