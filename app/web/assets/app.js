@@ -22,8 +22,9 @@ function renderShell() {
   applyLangDir();
   applyTheme();
 
+  const isStaff = ['owner', 'admin'].includes(NX.user?.role);
   const navHtml = NAV_GROUPS.map(group => {
-    const items = ROUTES.filter(r => r.group === group.id);
+    const items = ROUTES.filter(r => r.group === group.id && (!r.adminOnly || isStaff));
     if (!items.length) return '';
     return `<div class="nav-group-label">${esc(t(group.labelKey))}</div>` + items.map(r => {
       const badge = r.hash === '#inbox' && window._unreadCount ? `<span class="nav-badge" id="nav-inbox-badge">${nf(window._unreadCount)}</span>` : (r.hash === '#inbox' ? '<span class="nav-badge hidden" id="nav-inbox-badge"></span>' : '');
@@ -100,7 +101,13 @@ function navigate(hash) {
 function route() {
   const content = document.getElementById('page-content');
   if (!content) return;
-  const route = currentRoute();
+  let route = currentRoute();
+  if (route.adminOnly && !['owner', 'admin'].includes(NX.user?.role)) {
+    toast(t('admin_only'), 'warning');
+    NX.route = '#dashboard';
+    window.location.hash = '#dashboard';
+    route = currentRoute();
+  }
   content.innerHTML = route.view();
   content.classList.remove('fade-in');
   void content.offsetWidth;
@@ -196,11 +203,13 @@ function renderLogin() {
   applyTheme();
   appEl.innerHTML = `
     <div class="login-shell">
-      <div class="login-brand-panel">
+      <div class="login-brand-panel auth-visual">
+        <div class="auth-overlay"></div>
         <div class="lb-top">${LOGO}<span class="lb-name">Nexa <em>Social Suite</em></span></div>
         <div class="lb-bottom">
           <div class="lb-badge">${icon('spark', 14)} Nexa v${APP_VERSION} · insta.amirrezasalehi.ir</div>
-          <h1 class="lb-headline">${NX.lang === 'fa' ? 'عملیات شبکه‌های اجتماعی در یک مرکز واحد' : 'All your social operations in one command center'}</h1>
+          <h1 class="lb-headline">${NX.lang === 'fa' ? 'همهٔ عملیات شبکه‌های اجتماعی، در یک مرکز فرماندهی' : 'All your social operations in one command center'}</h1>
+          <div class="auth-chips"><span class="auth-chip" style="animation-delay:.1s">${icon('trending_up', 13)} Reach +38%</span><span class="auth-chip" style="animation-delay:.25s">${icon('message', 13)} ${NX.lang === 'fa' ? 'پاسخ‌گویی سریع' : 'Fast replies'}</span><span class="auth-chip" style="animation-delay:.4s">${icon('zap', 13)} ${NX.lang === 'fa' ? 'اتوماسیون هوشمند' : 'Smart automation'}</span></div>
           <ul class="lb-points">
             <li>${icon('check_circle', 17)} ${NX.lang === 'fa' ? 'صندوق یکپارچه پیام با اتوماسیون هوشمند' : 'Unified inbox with smart automation'}</li>
             <li>${icon('check_circle', 17)} ${NX.lang === 'fa' ? 'انتشار زمان‌بندی‌شده و استودیو تولید محتوا' : 'Scheduled publishing and content studio'}</li>
@@ -210,13 +219,13 @@ function renderLogin() {
       </div>
       <div class="login-form-panel">
         <div class="login-lang-row"><button class="icon-btn" id="login-lang" title="FA/EN">${icon('globe', 18)}<span class="login-lang-text">${NX.lang === 'fa' ? 'EN' : 'فا'}</span></button></div>
-        <div class="login-card">
+        <div class="login-card auth-card">
           <h2 class="login-heading">${esc(t('login'))}</h2>
           <p class="login-sub">${NX.lang === 'fa' ? 'برای ورود به پنل مدیریت، مشخصات خود را وارد کنید.' : 'Enter your credentials to access the panel.'}</p>
           <form id="login-form" class="login-form" autocomplete="on">
             <label class="field"><span>${esc(t('email'))}</span><input id="login-email" class="input input-lg" type="email" value="${esc(LOGIN_PREFILL_EMAIL)}" required autocomplete="username" spellcheck="false"></label>
             <label class="field"><span>${esc(t('password'))}</span><input id="login-password" class="input input-lg" type="password" placeholder="••••••••" required autocomplete="current-password"></label>
-            <button class="btn btn-primary btn-block btn-lg" type="submit" id="login-submit"><span class="btn-label">${esc(t('login_btn'))}</span>${icon('chevron_left', 16)}</button>
+            <button class="btn btn-primary btn-block btn-lg btn-shimmer" type="submit" id="login-submit"><span class="btn-label">${esc(t('login_btn'))}</span>${icon('chevron_left', 16)}</button>
             <p class="login-error" id="login-error" role="alert"></p>
             <div class="login-hint hidden" id="login-hint" role="note">
               ${NX.lang === 'fa'
@@ -224,12 +233,14 @@ function renderLogin() {
                 : 'Forgot the password? Run on the server:<br><code>sudo /opt/nexa/scripts/reset-admin.sh ' + LOGIN_PREFILL_EMAIL + '</code>'}
             </div>
           </form>
+          <p class="auth-switch"><button class="link-btn" id="to-register">${esc(t('no_account'))}</button></p>
           <p class="login-foot">${icon('shield', 13)} ${NX.lang === 'fa' ? 'اتصال امن · رمزنگاری پایان‌به‌پایان در انتقال' : 'Secure connection · TLS in transit'}</p>
         </div>
       </div>
     </div>`;
 
   document.getElementById('login-lang')?.addEventListener('click', () => { NX.lang = NX.lang === 'fa' ? 'en' : 'fa'; saveState(); renderLogin(); });
+  document.getElementById('to-register')?.addEventListener('click', () => { window.location.hash = '#register'; renderRegisterPage(); });
   document.getElementById('login-form').addEventListener('submit', async e => {
     e.preventDefault();
     const errEl = document.getElementById('login-error');
@@ -259,6 +270,42 @@ function renderLogin() {
 }
 
 /* Invite page: same split layout, accept flow */
+function renderRegisterPage() {
+  const appEl = document.getElementById('app');
+  applyLangDir();
+  applyTheme();
+  if (!document.title) document.title = 'Nexa';
+  appEl.innerHTML = `<div id="register-view">${viewRegister()}</div>`;
+  const bind = () => {
+    document.getElementById('to-login')?.addEventListener('click', () => { window.location.hash = ''; renderLogin(); });
+    const form = document.getElementById('register-form');
+    const errEl = document.getElementById('register-error');
+    const submit = document.getElementById('register-submit');
+    const label = submit?.querySelector('.btn-label');
+    form?.addEventListener('submit', async e => {
+      e.preventDefault();
+      errEl.textContent = '';
+      submit.disabled = true;
+      if (label) label.textContent = NX.lang === 'fa' ? 'در حال ساخت حساب…' : 'Creating account…';
+      try {
+        const res = await api('/auth/register', { method: 'POST', skipAuthHandler: true, body: { name: document.getElementById('register-name').value.trim(), email: document.getElementById('register-email').value.trim(), password: document.getElementById('register-password').value } });
+        NX.token = res.token;
+        NX.user = res.user;
+        window.location.hash = '';
+        saveState();
+        renderShell();
+      } catch (err) {
+        const msg = String(err?.message || err);
+        errEl.textContent = /fetch|NetworkError|timeout|HTTP 5/i.test(msg) ? (NX.lang === 'fa' ? 'اتصال به سرور برقرار نشد — چند لحظه دیگر تلاش کنید.' : 'Cannot reach the server — please try again shortly.')
+          : (NX.lang === 'fa' ? 'ساخت حساب ممکن نشد — ایمیل قبلاً ثبت شده یا رمز ضعیف است.' : 'Could not create the account — email already used, or the password is too weak.');
+        submit.disabled = false;
+        if (label) label.textContent = t('register_btn');
+      }
+    });
+  };
+  bind();
+}
+
 function renderInvitePage() {
   const appEl = document.getElementById('app');
   applyLangDir();
@@ -297,7 +344,8 @@ function openCommandPalette() {
   const list = el.querySelector('#palette-list');
   const renderMatches = q => {
     const query = q.trim().toLowerCase();
-    const matches = ROUTES.filter(r => !query || t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)).toLowerCase().includes(query) || r.hash.includes(query));
+    const isStaff = ['owner', 'admin'].includes(NX.user?.role);
+    const matches = ROUTES.filter(r => (!r.adminOnly || isStaff) && (!query || t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)).toLowerCase().includes(query) || r.hash.includes(query)));
     list.innerHTML = matches.map(r => `<button class="palette-item" data-hash="${r.hash}">${icon(r.icon, 17)}<span>${esc(t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)))}</span><kbd>${esc(r.hash)}</kbd></button>`).join('') || `<div class="muted palette-empty">${esc(t('no_data'))}</div>`;
     list.querySelectorAll('.palette-item').forEach(btn => btn.addEventListener('click', () => { el.remove(); navigate(btn.dataset.hash); }));
   };
@@ -315,12 +363,15 @@ function openCommandPalette() {
 function boot() {
   applyTheme();
   applyLangDir();
+  if (window.location.hash === '#register') { renderRegisterPage(); return; }
   if (new URLSearchParams(window.location.search).get('invite')) { renderInvitePage(); return; }
   if (!NX.token) { renderLogin(); return; }
   api('/auth/me').then(u => { NX.user = u; renderShell(); }).catch(() => { localStorage.removeItem('nexa.token'); NX.token = null; renderLogin(); });
 }
 
 window.addEventListener('hashchange', () => {
+  if (window.location.hash === '#register') { renderRegisterPage(); return; }
+  if (!document.getElementById('page-content') && !NX.token) { renderLogin(); return; }
   NX.route = window.location.hash || '#hub';
   if (document.getElementById('page-content')) route();
 });

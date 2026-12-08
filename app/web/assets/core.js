@@ -1,7 +1,7 @@
 /* Nexa Social Suite — Core: state · i18n · icons · API · charts · helpers */
 'use strict';
 
-const APP_VERSION = '1.2.3';
+const APP_VERSION = '1.3.0';
 
 const NX = {
   lang: localStorage.getItem('nexa.lang') || 'fa',
@@ -54,6 +54,10 @@ const I18N = {
     queue: 'صف انتشار', live_preview: 'پیش‌نمایش زنده', character_count: 'کاراکتر',
     publish_now: 'انتشار فوری', schedule_for: 'زمان انتشار',
     plan_usage: 'بهره‌برداری سیستم',
+    add_user: 'افزودن کاربر', create_account: 'ساخت حساب جدید',
+    register_title: 'ساخت حساب', register_sub: 'بعد از ساخت حساب، فوراً وارد پنل می‌شوید.',
+    register_btn: 'ساخت حساب و ورود', register_note: 'حساب جدید با نقش «کاربر» ساخته می‌شود؛ دسترسی مدیریت کانال ندارد.',
+    have_account: 'قبلاً حساب ساخته‌اید؟ ورود', no_account: 'حساب ندارید؟ ثبت‌نام',
   },
   en: {
     dashboard: 'Dashboard', hub: 'Operations Hub', inbox: 'Inbox', accounts: 'Channels', studio: 'Studio',
@@ -93,6 +97,10 @@ const I18N = {
     queue: 'Publishing queue', live_preview: 'Live preview', character_count: 'characters',
     publish_now: 'Publish now', schedule_for: 'Publish at',
     plan_usage: 'System footprint',
+    add_user: 'Add user', create_account: 'Create account',
+    register_title: 'Create your account', register_sub: 'You will be signed in right away.',
+    register_btn: 'Create account & sign in', register_note: 'New accounts get the member role — no channel-admin access.',
+    have_account: 'Already have an account? Sign in', no_account: "No account? Create one",
   }
 };
 
@@ -157,7 +165,8 @@ const ICONS = {
   mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>',
   at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 11.91a16 16 0 0 0 6 6l3.27-1.27a2 2 0 0 1 2.11.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
-  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>'
 };
 
 function icon(name, size = 18) {
@@ -256,16 +265,28 @@ function modal(title, bodyHtml, onConfirm, confirmLabel, opts = {}) {
         <button class="btn btn-primary" id="modal-confirm">${esc(confirmLabel || t('confirm'))}</button>
       </div>
     </div>`;
+  const collectValues = () => {
+    const values = {};
+    el.querySelectorAll('[id]').forEach(node => {
+      if (node.type === 'checkbox') values[node.id] = node.checked;
+      else if ('value' in node) values[node.id] = node.value;
+    });
+    return values;
+  };
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    const values = collectValues();
+    el.remove();
+    if (onConfirm) onConfirm(values);
+  };
   el.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => el.remove()));
   el.querySelectorAll('form').forEach(form => form.addEventListener('submit', e => {
     e.preventDefault();
-    el.remove();
-    if (onConfirm) onConfirm();
+    finish();
   }));
-  el.querySelector('#modal-confirm').addEventListener('click', () => {
-    el.remove();
-    if (onConfirm) onConfirm();
-  });
+  el.querySelector('#modal-confirm').addEventListener('click', finish);
   document.body.appendChild(el);
   const firstInput = el.querySelector('input, textarea, select');
   if (firstInput) firstInput.focus();
@@ -364,4 +385,22 @@ function applyTheme() {
 function applyLangDir() {
   document.documentElement.setAttribute('lang', NX.lang);
   document.documentElement.setAttribute('dir', NX.lang === 'fa' ? 'rtl' : 'ltr');
+}
+
+/* Ease-out count-up for KPI numbers (used by the dashboard) */
+function animateNumber(el, target, fmt, duration) {
+  if (!el) return;
+  const value = Number(target);
+  const format = typeof fmt === 'function' ? fmt : (n) => compact(n);
+  if (!isFinite(value)) { el.textContent = format(0); return; }
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = format(value); return; }
+  const dur = duration || 900;
+  const t0 = performance.now();
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = format(Math.round(value * eased));
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
