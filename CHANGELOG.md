@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.6.0] — 2026-12-08
+
+### Added — inbound messages from every messenger, live in the unified inbox
+- Facebook Messenger (Pages) handler added (`object: page` via the Meta webhook, same HMAC path). Slack Events API endpoint added (`POST /api/webhooks/slack`, `url_verification` challenge + `event_callback`; HMAC-SHA256 v0 mandatory when `SLACK_SIGNING_SECRET` is set).
+- Discord inbound via a new companion `bridge/discord_relay.py` (discord.py Gateway → authenticated `POST /api/webhooks/relay/{bridge_token}`). Relay accepts any account whose decrypted `bridge_token` matches; works for DMs and mentions (guilds opt-in via `DISCORD_RELAY_GUILDS=1`). Iranian platforms continue via `/api/webhooks/bridge/{token}`.
+- All webhook handlers now funnel through one shared `_process_inbound` (persist message → keyword rules → welcome → AI reply → send) — Facebook/Slack/Bridge/Telegram/Instagram/WhatsApp behave identically; automation fires for every platform.
+- **Live notifications**: the app polls unread every 20s (and on tab refocus); on increase it shows a toast with the platform name + latest snippet, fires a browser Notification (with permission, requested at login), refreshes the inbox list live, badges the tab title `(N) ARST`, and updates the sidebar/bell dots.
+- **Platform logo next to the avatar** everywhere a conversation is shown: conversation list, contact pane, and a platform pill in the chat header (10/10 platforms, official brand glyphs for Telegram/WhatsApp/Instagram/Facebook/Discord/Slack, colored dot for Iranian ones).
+
+### Changed — Shamsi (Solar Hijri) dates everywhere
+- Calendar is now a true Solar Hijri calendar (grid, month names in fa/en, digits via `nf()`, Iranian week Saturday-first) — replaces the broken Gregorian grid under a Shamsi title. Conversation/message/post timestamps were already locale-aware; now the calendar matches.
+- Title badge resets on logout.
+
+### Security
+- Removed the hardcoded Meta webhook HMAC fallback secret (`nexa_demo_secret`); signature verification is now active only when `META_WEBHOOK_SECRET` is set, otherwise the app logs a loud demo-mode warning (same honest pattern as Slack). No secrets in the repo.
+
+### Notes
+Production deploy: `sudo /opt/nexa/update.sh` then `sudo /opt/nexa/scripts/doctor.sh`. Set `META_WEBHOOK_SECRET`, `SLACK_SIGNING_SECRET` and `TELEGRAM_WEBHOOK_SECRET` in `.env` on the server for signature-verified webhooks.
+
 ## [1.5.0] — 2026-12-08
 
 ### Added — channel editing in the connection section

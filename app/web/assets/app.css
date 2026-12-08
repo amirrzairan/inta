@@ -904,3 +904,13 @@ html[dir="rtl"] .boot-bar span { animation-name: boot-shimmer-rtl; }
   .onboard-actions { margin-inline-start: 0; }
   .dash-updated { display: none; }
 }
+
+/* ==================================================================
+   ARST v1.6.0 — inbox platform badges · Shamsi calendar · notifications
+   ================================================================== */
+.conv-avatar { position: relative; display: inline-flex; flex-shrink: 0; }
+.conv-platform { position: absolute; bottom: -4px; inset-inline-end: -4px; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; border: 2px solid var(--surface); box-shadow: 0 1px 4px rgba(10,16,30,.3); }
+.conv-platform-lg { width: 22px; height: 22px; }
+.conv-item .conv-platform svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.chat-platform { display: inline-flex; align-items: center; margin-inline-start: .35rem; }
+.chat-head-meta { display: flex; align-items: center; gap: .45rem; min-width: 0; flex-wrap: wrap; }

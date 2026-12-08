@@ -4,6 +4,18 @@
 
 ---
 
+## ۰) دریافت پیام دیسکورد (discord_relay.py)
+
+دیسکورد «webhook ورودی» برای پیام‌های معمولی ندارد؛ بات باید به Gateway وصل باشد. فایل مستقل `bridge/discord_relay.py` این کار را می‌کند و پیام‌ها را به `POST /api/webhooks/relay/{bridge_token}` اپ می‌فرستد تا در اینباکس یکپارچه ذخیره و automation اجرا شود:
+
+```bash
+pip install discord.py httpx
+DISCORD_BOT_TOKEN=<bot token> ARST_RELAY_URL=http://127.0.0.1:8080 ARST_RELAY_TOKEN=<bridge_token کانال> \
+  python3 bridge/discord_relay.py
+```
+
+پیش‌نیازها: Bot Portal → نصب intent های `Message Content` و `DM messages`؛ در پنل یک کانال Discord بسازید (Mode=Bridge، bridge_token یک رشته تصادفی). ارسال پاسخ همچنان از طریق کانکتور رسمی دیسکورد انجام می‌شود.
+
 ## ۱) معماری
 
 ```

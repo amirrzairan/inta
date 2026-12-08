@@ -88,6 +88,8 @@ function renderShell() {
 
   startClock();
   loadUnreadBadge();
+  clearInterval(window._unreadTimer);
+  window._unreadTimer = setInterval(loadUnreadBadge, 20000);
   route();
 }
 
@@ -141,8 +143,11 @@ function wirePageForms(content) {
 async function loadUnreadBadge() {
   try {
     const data = await api('/inbox/conversations');
-    const unread = (data || []).reduce((a, c) => a + (c.unread || 0), 0);
+    const list = Array.isArray(data) ? data : [];
+    const unread = list.reduce((a, c) => a + (c.unread || 0), 0);
+    const prev = window._unreadCount;
     window._unreadCount = unread;
+    document.title = unread > 0 ? `(${unread}) ARST` : 'ARST — کاری از امیررضا صالحی';
     const badge = document.getElementById('nav-inbox-badge');
     if (badge) {
       badge.textContent = unread > 0 ? nf(unread) : '';
@@ -150,7 +155,28 @@ async function loadUnreadBadge() {
     }
     const dot = document.getElementById('bell-dot');
     if (dot) dot.classList.toggle('hidden', unread === 0);
+    if (prev !== undefined && unread > prev) onNewMessages(list);
   } catch { /* non-fatal */ }
+}
+
+/* A message arrived somewhere: toast + optional browser notification + live-refresh the inbox */
+function onNewMessages(list) {
+  const latest = (list || [])
+    .filter(c => c.unread > 0)
+    .sort((a, b) => String(b.last_message_at || '').localeCompare(String(a.last_message_at || '')))[0] || list[0];
+  const plat = latest?.account?.platform;
+  const platLabel = (typeof PLATFORM_META !== 'undefined' && plat && PLATFORM_META[plat]?.label) || plat || '';
+  const snippet = latest ? `${latest.contact?.name || latest.contact?.username || ''}${latest.last_snippet ? ': ' + latest.last_snippet : ''}`.trim() : '';
+  const head = NX.lang === 'fa' ? 'پیام جدید' : 'New message';
+  toast(`${head}${platLabel ? ' · ' + platLabel : ''}${snippet ? ' — ' + snippet : ''}`, 'info');
+  try {
+    if (window.Notification && Notification.permission === 'granted') {
+      new Notification(`ARST — ${head}${platLabel ? ' · ' + platLabel : ''}`, { body: snippet || head, icon: 'assets/brand/logo.svg', tag: 'arst-unread' });
+    }
+  } catch { /* notification not allowed */ }
+  if (NX.route === '#inbox' && typeof loadConversations === 'function') {
+    try { loadConversations(); } catch { /* non-fatal */ }
+  }
 }
 
 async function toggleNotifications() {
@@ -193,6 +219,9 @@ function logout() {
   localStorage.removeItem('nexa.token');
   NX.token = null;
   NX.user = null;
+  clearInterval(window._unreadTimer);
+  window._unreadTimer = null;
+  document.title = 'ARST — کاری از امیررضا صالحی';
   renderLogin();
 }
 
@@ -255,6 +284,7 @@ function renderLogin() {
       NX.token = res.token;
       NX.user = res.user;
       saveState();
+      try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch { /* ignored */ }
       renderShell();
     } catch (err) {
       const hint = document.getElementById('login-hint');
@@ -375,6 +405,9 @@ window.addEventListener('hashchange', () => {
   if (!document.getElementById('page-content') && !NX.token) { renderLogin(); return; }
   NX.route = window.location.hash || '#hub';
   if (document.getElementById('page-content')) route();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && NX.token) loadUnreadBadge();
 });
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;

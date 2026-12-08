@@ -1,6 +1,6 @@
 # ARST — مرجع استقرار و API (کاری از امیررضا صالحی)
 
-> آخرین بروزرسانی: v1.5.0 · سرویس systemd و مسیر /opt/nexa و دیتابیس nexa.db عمداً همان‌ها می‌مانند (پایداری استقرار) — برند نمایشی ARST است. · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
+> آخرین بروزرسانی: v1.6.0 · سرویس systemd و مسیر /opt/nexa و دیتابیس nexa.db عمداً همان‌ها می‌مانند (پایداری استقرار) — برند نمایشی ARST است. · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
 
 ## ۰) پیش‌نیازها
 
@@ -101,8 +101,9 @@ docker compose --profile bridge up -d
 | `JWT_SECRET` | خودکار | اگر نباشد در `data/secrets.env` ساخته می‌شود |
 | `FERNET_KEY` | خودکار | کلید رمزنگاری توکن‌های پلتفرم |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | `admin@nexa.local` / `ChangeMe123!` | فقط اولین boot؛ بعد از آن نادیده گرفته می‌شود |
-| `META_WEBHOOK_SECRET` | `nexa_demo_secret` | secret امضای وبهوک متا — حتماً عوض کنید |
-| `META_VERIFY_TOKEN` | `nexa_verify_token` | برای handshake اولیهٔ متا (hub.challenge) |
+| `META_WEBHOOK_SECRET` | خالی (demo) | secret امضای وبهوک متا — اگر خالی باشد امضا اعتبارسنجی نمی‌شود (هشدار در لاگ)؛ با `openssl rand -hex 32` تنظیم کنید |
+| `META_VERIFY_TOKEN` | خالی | برای handshake اولیهٔ متا (hub.challenge)؛ اگر خالی باشد GET وبهوک 503 می‌دهد |
+| `SLACK_SIGNING_SECRET` | خالی | اگر تنظیم شود، امضای HMAC-SHA256 اسلاک اجباری است |
 | `TELEGRAM_WEBHOOK_SECRET` | — | اگر تنظیم شود، هدر `X-Telegram-Bot-Api-Secret-Token` الزامی است |
 | `NEXA_DATA_DIR` | `./data` | مسیر داده (دیتابیس، مدیا، secrets) |
 
@@ -119,7 +120,7 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
 
-## ۴) مرجع API (v1.5.0)
+## ۴) مرجع API (v1.6.0)
 
 احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
 
@@ -182,13 +183,16 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 | POST | `/api/webhooks/meta` | `X-Hub-Signature-256` (HMAC-SHA256 روی بدنه خام) |
 | GET | `/api/webhooks/meta` | verification challenge متا (`hub.challenge`) |
 | POST | `/api/webhooks/bridge/{token}` | توکن bridge |
+| POST | `/api/webhooks/slack` | Events API اسلاک (`url_verification` + `event_callback`)؛ HMAC وقتی `SLACK_SIGNING_SECRET` ست باشد |
+| POST | `/api/webhooks/relay/{bridge_token}` | رلهٔ companion برای پلتفرم‌های Gateway (دیسکورد) — همان bridge_token کانال |
 
 ثبت وبهوک تلگرام: در پنل ← کانال‌ها ← «ثبت وبهوک» (یا دستی: `https://api.telegram.org/bot<token>/setWebhook?url=<BASE_URL>/api/webhooks/telegram/<secret>&secret_token=<secret>`).
 
 ## ۵) امنیت — چک‌لیست پیش از production
 
 - [ ] `ADMIN_PASSWORD` را عوض کرده‌اید
-- [ ] `META_WEBHOOK_SECRET` را با `openssl rand -hex 32` عوض کرده‌اید
+- [ ] `META_WEBHOOK_SECRET` و `META_VERIFY_TOKEN` را با `openssl rand -hex 32` تنظیم کرده‌اید
+- [ ] `SLACK_SIGNING_SECRET` را از Slack App → Basic Information کپی کرده‌اید (اگر اسلاک دارید)
 - [ ] گواهی Let's Encrypt فعال است (`curl -I https://insta.amirrezasalehi.ir` → 200 + HSTS)
 - [ ] پورت 8080 از بیرون بسته است (فقط Nginx)
 - [ ] `data/secrets.env` و `data/nexa.db` دسترسی 600/640 دارند و خارج از git‌اند

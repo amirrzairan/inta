@@ -15,6 +15,13 @@ const PLATFORM_META = {
 };
 const STATUS_PILL = { connected: 'ok', ok: 'ok', active: 'ok', disconnected: 'bad', failed: 'bad', error: 'bad', pending: 'warn', scheduled: 'warn', draft: 'neutral', published: 'ok', open: 'warn', closed: 'neutral' };
 
+function platformIcon(p) { return (typeof ICONS !== 'undefined' && ICONS[p]) ? p : 'message'; }
+function convAvatar(name, platform, size) {
+  const meta = PLATFORM_META[platform] || { color: '#64748b' };
+  const big = size >= 48 ? ' conv-platform-lg' : '';
+  return `<span class="conv-avatar">${avatarHtml(name, meta.color, size)}<span class="conv-platform${big}" style="background:${meta.color}" title="${esc(meta.label || platform || '')}">${icon(platformIcon(platform), big ? 12 : 10)}</span></span>`;
+}
+
 function platformPill(p) {
   const meta = PLATFORM_META[p] || { color: '#64748b', label: p || '?' };
   return `<span class="platform-pill"><span class="platform-dot" style="background:${meta.color}"></span>${esc(meta.label)}</span>`;
@@ -277,7 +284,7 @@ function viewInbox() {
       </aside>
       <section class="inbox-pane inbox-chat-pane">
         <div class="chat-head" id="chat-head">
-          <div class="chat-head-meta"><span class="chat-title" id="conv-title">—</span><span id="conv-status"></span></div>
+          <div class="chat-head-meta"><span class="chat-title" id="conv-title">—</span><span id="conv-status"></span><span id="conv-platform" class="chat-platform"></span></div>
           <div class="chat-head-actions" id="conv-status-actions"></div>
         </div>
         <div class="chat-messages" id="chat-messages"><div class="empty-state">${icon('message', 40)}<p>${esc(t('select_conversation'))}</p></div></div>
@@ -325,7 +332,7 @@ function renderConversationList() {
   });
   listEl.innerHTML = items.map(c => `
     <button class="conv-item ${c.unread > 0 ? 'unread' : ''} ${window.currentConvId === c.id ? 'active' : ''}" onclick="openConversation(${c.id})">
-      ${avatarHtml(c.contact?.name || c.contact?.username, PLATFORM_META[c.account?.platform]?.color || '#4f46e5', 38)}
+      ${convAvatar(c.contact?.name || c.contact?.username, c.account?.platform, 38)}
       <span class="conv-meta"><span class="conv-name-row"><span class="conv-name">${esc(c.contact?.name || c.contact?.username || '?')}</span><time>${esc(relTime(c.last_message_at))}</time></span>
         <span class="conv-snippet">${esc(c.last_snippet || '')}</span></span>
       ${c.unread > 0 ? `<span class="unread-badge">${nf(c.unread)}</span>` : ''}
@@ -341,6 +348,8 @@ async function openConversation(id) {
     document.getElementById('conv-title').textContent = contact.name || contact.username || '—';
     const statusEl = document.getElementById('conv-status');
     if (statusEl) statusEl.innerHTML = statusPill(data.status);
+    const platEl = document.getElementById('conv-platform');
+    if (platEl) platEl.innerHTML = data.account ? platformPill(data.account.platform) : '';
     const actionsEl = document.getElementById('conv-status-actions');
     if (actionsEl) {
       actionsEl.innerHTML = `
@@ -358,7 +367,7 @@ async function openConversation(id) {
     const pane = document.getElementById('contact-pane');
     if (pane) {
       pane.innerHTML = `
-        <div class="contact-head">${avatarHtml(contact.name, PLATFORM_META[data.account?.platform]?.color || '#4f46e5', 64)}
+        <div class="contact-head">${convAvatar(contact.name, data.account?.platform, 64)}
           <div class="contact-name">${esc(contact.name || '—')}</div>
           <div class="contact-handle">${ICONS.at ? icon('at', 13) : ''} @${esc(contact.username || '—')}</div>
           ${data.account ? platformPill(data.account.platform) : ''}
@@ -709,6 +718,35 @@ const CAL_WD = { fa: ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'], en: ['Sat', 'Su
 
 function calKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
+/* ---- Solar Hijri (Shamsi) calendar math — native Intl, no dependencies ---- */
+let _persianFmt = null;
+function persianFmt() {
+  if (!_persianFmt) _persianFmt = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: 'numeric', day: 'numeric' });
+  return _persianFmt;
+}
+function shamsiParts(d) {
+  const parts = {};
+  for (const part of persianFmt().formatToParts(d)) parts[part.type] = part.value;
+  return { y: +parts.year, m: +parts.month, d: +parts.day };
+}
+function cmpShamsi(p, y, m, d) { return (p.y - y) || (p.m - m) || (p.d - d); }
+function shamsiToGregorian(y, m, d) {
+  let loT = new Date(y + 620, 0, 1, 12).getTime();
+  let hiT = new Date(y + 622, 11, 31, 12).getTime();
+  while (hiT - loT > 86400000) {
+    const midT = Math.floor((loT + hiT) / 2);
+    if (cmpShamsi(shamsiParts(new Date(midT)), y, m, d) < 0) loT = midT; else hiT = midT;
+  }
+  let date = new Date(hiT);
+  while (cmpShamsi(shamsiParts(date), y, m, d) !== 0) date = new Date(date.getTime() - 86400000);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+}
+function daysInShamsiMonth(y, m) {
+  const first = shamsiToGregorian(y, m, 1);
+  const next = m < 12 ? shamsiToGregorian(y, m + 1, 1) : shamsiToGregorian(y + 1, 1, 1);
+  return Math.round((next - first) / 86400000);
+}
+
 function viewSchedule() {
   return `
     <div class="cal-layout">
@@ -731,7 +769,8 @@ function viewSchedule() {
 
 async function loadSchedule() {
   const now = new Date();
-  window._cal = window._cal || { y: now.getFullYear(), m: now.getMonth(), selected: calKey(now) };
+  const sp = shamsiParts(now);
+  window._cal = window._cal || { y: sp.y, m: sp.m, selected: calKey(now) };
   try {
     const data = await api('/calendar');
     window._calEvents = {};
@@ -756,7 +795,8 @@ function calNav(dir) {
 
 function calToday() {
   const now = new Date();
-  window._cal = { y: now.getFullYear(), m: now.getMonth(), selected: calKey(now) };
+  const sp = shamsiParts(now);
+  window._cal = { y: sp.y, m: sp.m, selected: calKey(now) };
   calRender();
 }
 
@@ -771,17 +811,17 @@ function calRender() {
   const titleEl = document.getElementById('cal-title');
   if (!grid || !c) return;
   const events = window._calEvents || {};
-  titleEl.textContent = new Date(c.y, c.m, 1).toLocaleDateString(NX.lang === 'fa' ? 'fa-IR' : 'en-GB', { month: 'long', year: 'numeric' });
+  const first = shamsiToGregorian(c.y, c.m, 1);
+  titleEl.textContent = first.toLocaleDateString(NX.lang === 'fa' ? 'fa-IR' : 'en-GB-u-ca-persian', { month: 'long', year: 'numeric', calendar: 'persian' });
 
-  const first = new Date(c.y, c.m, 1);
   const offset = (first.getDay() + 1) % 7; // week starts Saturday
-  const daysInMonth = new Date(c.y, c.m + 1, 0).getDate();
+  const daysInMonth = daysInShamsiMonth(c.y, c.m);
   const todayKey = calKey(new Date());
 
   let cells = '';
   for (let i = 0; i < offset; i++) cells += '<span class="cal-cell empty"></span>';
   for (let d = 1; d <= daysInMonth; d++) {
-    const date = new Date(c.y, c.m, d);
+    const date = shamsiToGregorian(c.y, c.m, d);
     const key = calKey(date);
     const dayEvents = events[key] || [];
     const dots = dayEvents.slice(0, 3).map(ev => `<span class="cal-dot ${esc(ev.status)}"></span>`).join('');
