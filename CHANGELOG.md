@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.1] — 2026-12-08
+
+### Fixed — root cause of the production 502 (`table users already exists`)
+The service runs uvicorn with **2 workers** that boot simultaneously; both ran `ensure_schema()` and the owner/demo seed at startup. Both saw an empty database, both issued `CREATE TABLE users (...)`, one won and the other crashed with `sqlite3.OperationalError: table users already exists`; uvicorn then stops the parent when any worker fails to start, leaving nginx serving **502 Bad Gateway** to everyone. (Same check-then-act race existed in `_ensure_owner` and `_seed_demo`.)
+
+Fix: an inter-process exclusive `flock` (`DATA_DIR/.bootstrap.lock`, auto-released on exit, POSIX; no-op fallback elsewhere) now serializes DDL and seeding. Column-add migrations also tolerate `duplicate column` defensively. Verified: 6 concurrent `ensure_schema()` processes against a fresh DB all succeed; three consecutive 2-worker cold boots healthy; restart against an existing DB healthy; `/healthz` 200; wrong password still 401.
+
+If the service was left in `failed` state: `sudo systemctl start nexa` after this update.
+
 ## [1.3.0] — 2026-12-08
 
 ### Added — public self-signup (member role)

@@ -1,6 +1,8 @@
 """Database layer: SQLAlchemy 2 models, session factory, light migrations."""
 from __future__ import annotations
 
+import contextlib
+import os
 from datetime import datetime, timezone
 
 from sqlalchemy import (
@@ -21,6 +23,33 @@ from .config import DATABASE_URL, DATA_DIR
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+@contextlib.contextmanager
+def bootstrap_lock():
+    """Inter-process exclusive lock for one-shot bootstrap steps.
+
+    The service runs uvicorn with 2 workers that boot simultaneously; without
+    this lock the pair races on CREATE TABLE / owner-seed inserts and one of
+    them dies with OperationalError('table ... already exists'), taking the
+    whole app down (uvicorn kills the parent when one worker fails to start).
+    The lock is auto-released when the process exits.
+    """
+    try:
+        import fcntl
+    except ImportError:  # non-POSIX fallback: run unlocked
+        yield None
+        return
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with open(DATA_DIR / '.bootstrap.lock', 'a') as fh:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        try:
+            yield fh
+        finally:
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
 
 
 class Base(DeclarativeBase):
@@ -217,9 +246,12 @@ def ensure_schema() -> None:
     """Create tables if missing and add new columns to existing tables
     (lightweight migration — no Alembic needed for a single-server app)."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    Base.metadata.create_all(bind=engine)
+    with bootstrap_lock():
+        _ensure_schema_unlocked()
 
-    from sqlalchemy import inspect
+
+def _ensure_schema_unlocked() -> None:
+    Base.metadata.create_all(bind=engine)
 
     from sqlalchemy import inspect, text
 
@@ -236,7 +268,11 @@ def ensure_schema() -> None:
                         default = f" DEFAULT {arg}"
                     elif isinstance(arg, str):
                         default = f" DEFAULT '{arg}'"
-                with engine.begin() as conn:
-                    conn.execute(
-                        text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type}{default}')
-                    )
+                try:
+                    with engine.begin() as conn:
+                        conn.execute(
+                            text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type}{default}')
+                        )
+                except Exception as exc:
+                    if 'duplicate column' not in str(exc).lower():
+                        raise

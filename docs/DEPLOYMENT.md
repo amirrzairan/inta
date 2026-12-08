@@ -1,6 +1,6 @@
 # Nexa Social Suite — مرجع استقرار و API
 
-> آخرین بروزرسانی: v1.3.0 · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
+> آخرین بروزرسانی: v1.3.1 · هدف: Ubuntu 22.04/24.04 LTS (یا Debian 12) · دامنهٔ عمومی با TLS معتبر
 
 ## ۰) پیش‌نیازها
 
@@ -47,7 +47,7 @@ sudo /opt/nexa/update.sh
 sudo /opt/nexa/scripts/doctor.sh
 ```
 
-خروجی PASS/FAIL برای ۶ چیز می‌دهد: نسخهٔ کد در حال اجرا در مقایسه با `origin/main`، وضعیت `nexa.service`، `/healthz` محلی، مسیر proxy در nginx، این‌که `index.html` واقعاً دارایی‌های **v1.3.0** را سرو می‌کند یا نسخهٔ قدیمی در جا دارد، و فهرست حساب‌های دیتابیس (فقط ایمیل/نقش، بدون رمز).
+خروجی PASS/FAIL برای ۶ چیز می‌دهد: نسخهٔ کد در حال اجرا در مقایسه با `origin/main`، وضعیت `nexa.service`، `/healthz` محلی، مسیر proxy در nginx، این‌که `index.html` واقعاً دارایی‌های **v1.3.1** را سرو می‌کند یا نسخهٔ قدیمی در جا دارد، و فهرست حساب‌های دیتابیس (فقط ایمیل/نقش، بدون رمز).
 
 قدم دوم — به‌روزرسانی از مسیر درست + ریست رمز مالک:
 
@@ -119,7 +119,7 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
 
-## ۴) مرجع API (v1.3.0)
+## ۴) مرجع API (v1.3.1)
 
 احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
 

@@ -165,6 +165,9 @@ def _seed_demo(db: Session) -> None:
 
 def init_db() -> None:
     ensure_schema()
-    with SessionLocal() as db:
-        _ensure_owner(db)
-        _seed_demo(db)
+    from .db import bootstrap_lock
+
+    with bootstrap_lock():
+        with SessionLocal() as db:
+            _ensure_owner(db)
+            _seed_demo(db)
