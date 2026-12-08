@@ -234,13 +234,17 @@ function renderLogin() {
     submit.disabled = true;
     if (label) label.textContent = NX.lang === 'fa' ? 'در حال ورود…' : 'Signing in…';
     try {
-      const res = await api('/auth/login', { method: 'POST', body: { email: document.getElementById('login-email').value.trim(), password: document.getElementById('login-password').value } });
+      const res = await api('/auth/login', { method: 'POST', skipAuthHandler: true, body: { email: document.getElementById('login-email').value.trim(), password: document.getElementById('login-password').value } });
       NX.token = res.token;
       NX.user = res.user;
       saveState();
       renderShell();
     } catch (err) {
-      errEl.textContent = NX.lang === 'fa' ? 'ورود ناموفق بود — ایمیل یا رمز عبور را بررسی کنید.' : 'Sign-in failed — check your credentials.';
+      const msg = String(err?.message || err);
+      const isNetwork = /Failed to fetch|NetworkError|fetch|timeout|HTTP 5/i.test(msg);
+      errEl.textContent = isNetwork
+        ? (NX.lang === 'fa' ? 'اتصال به سرور برقرار نشد — لطفاً چند لحظه دیگر تلاش کنید.' : 'Cannot reach the server — please try again shortly.')
+        : (NX.lang === 'fa' ? 'ورود ناموفق بود — ایمیل یا رمز عبور را بررسی کنید.' : 'Sign-in failed — check your credentials.');
       submit.disabled = false;
       if (label) label.textContent = t('login_btn');
     }

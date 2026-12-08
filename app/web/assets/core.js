@@ -172,16 +172,22 @@ const LOGO = `<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"
 /* ------------------------------------------------------------------ */
 async function api(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
-  if (opts.body !== undefined && !(opts.body instanceof FormData)) {
+  const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+  if (opts.body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json';
   }
   if (NX.token) headers['Authorization'] = `Bearer ${NX.token}`;
   const res = await fetch(`/api${path}`, {
     method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'),
     headers,
-    body: opts.body === undefined ? undefined : (opts.body instanceof FormData ? opts.body : JSON.stringify(opts.body))
+    body: opts.body === undefined ? undefined : (isFormData ? opts.body : JSON.stringify(opts.body))
   });
   if (res.status === 401) {
+    if (opts.skipAuthHandler) {
+      let data = null;
+      try { data = await res.json(); } catch { data = {}; }
+      throw new Error(data.detail || 'Invalid credentials');
+    }
     localStorage.removeItem('nexa.token');
     NX.token = null;
     if (typeof renderLogin === 'function') renderLogin();
