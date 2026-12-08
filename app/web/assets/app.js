@@ -91,6 +91,10 @@ function logout() {
   renderLogin();
 }
 
+// Deployment pre-fill — set the login email on page load. This is the ONLY
+// credential hint the frontend may know; the password is never stored here.
+const LOGIN_PREFILL_EMAIL = 'amirrza2000@yahoo.com';
+
 function renderLogin() {
   const appEl = document.getElementById('app');
   document.documentElement.setAttribute('lang', NX.lang);
@@ -99,9 +103,10 @@ function renderLogin() {
     <div class="login-wrap">
       <div class="login-card">
         <div class="login-brand">${LOGO}<div><div class="login-title">Nexa</div><div class="login-tag">Social Suite</div></div></div>
+        <p class="login-domain">insta.amirrezasalehi.ir</p>
         <p class="login-sub">${esc(NX.lang === 'fa' ? 'مدیریت هوشمند شبکه‌های اجتماعی در یک پنل' : 'Every channel. One panel.')}</p>
         <form id="login-form" class="login-form" autocomplete="on">
-          <input id="login-email" class="input" type="email" placeholder="${esc(t('email'))}" required autocomplete="username">
+          <input id="login-email" class="input" type="email" placeholder="${esc(t('email'))}" value="${esc(LOGIN_PREFILL_EMAIL)}" required autocomplete="username">
           <input id="login-password" class="input" type="password" placeholder="${esc(t('password'))}" required autocomplete="current-password">
           <button class="btn btn-primary btn-block" type="submit" id="login-submit">${esc(t('login_btn'))}</button>
           <p class="login-error" id="login-error" role="alert"></p>

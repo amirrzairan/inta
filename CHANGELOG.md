@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.4] — 2026-12-08
+
+### Added
+- One-time owner bootstrap from `.env`: set `ADMIN_EMAIL` + `ADMIN_PASSWORD` + `NEXA_OWNER_RESET_ON_BOOT=1`, restart `nexa`, log in, then remove the flag — the app now resets/creates the owner account on boot when explicitly flagged (no silent behavior; warns loudly in logs and Activity Log).
+- Login page customization: pre-filled owner email (`LOGIN_PREFILL_EMAIL` constant in `app/web/assets/app.js` — the only credential hint the frontend knows) and the deployment domain badge shown on the login card. Passwords are never stored in the frontend or repository.
+- `.env.example`: documented `NEXA_OWNER_RESET_ON_BOOT`.
+
 ## [1.1.3] — 2026-12-08
 
 ### Added
