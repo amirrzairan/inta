@@ -178,6 +178,10 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 | POST | `/api/accounts/telegram/inspect` | اعتبارسنجی موقت token با `getMe`، بدون ذخیره |
 | POST | `/api/accounts/telegram/connect` | اعتبارسنجی، ذخیرهٔ رمزگذاری‌شده، هویت بات و ثبت خودکار webhook |
 | GET | `/api/accounts/{id}/telegram/status` | بررسی زندهٔ token و `getWebhookInfo` |
+| GET | `/api/accounts/{id}/telegram/diagnostics` | بررسی زندهٔ فرمان‌ها، پروفایل، menu button، Privacy Mode و دسترسی مقصد |
+| PUT | `/api/accounts/{id}/telegram/settings` | اعمال توضیحات، command menu، default admin rights و allowlist مدیران |
+| POST | `/api/accounts/{id}/telegram/admin-link` | ساخت فرمان `/link CODE` یک‌بارمصرف برای پیوند نقش owner/admin با Telegram ID |
+| DELETE | `/api/accounts/{id}/telegram/admin-links/{telegram_user_id}` | لغو فوری یک پیوند مدیریتی تلگرام |
 | POST | `/api/accounts/{id}/telegram/webhook` | ثبت/بازیابی webhook امن account |
 | POST | `/api/accounts/{id}/send-test` | تحویل واقعی پیام آزمایشی |
 | PUT/DELETE | `/api/accounts/{id}` | ویرایش/حذف؛ مقدار credential خالی secret ذخیره‌شده را حفظ می‌کند |

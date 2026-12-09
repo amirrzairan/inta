@@ -6,6 +6,7 @@
 - Guided «Quick start» page and three-step Telegram wizard: token inspection via `getMe`, verified bot identity, encrypted persistence, optional default destination, automatic webhook registration, status diagnostics and real delivery test.
 - Account-specific Telegram webhook route (`/api/webhooks/telegram/{account_id}`) with a random per-bot `X-Telegram-Bot-Api-Secret-Token`.
 - Telegram setup/status/send-test integration coverage plus webhook security, Slack HMAC and Meta fail-closed tests.
+- Secure bot configuration center: automatic Bot API profile/commands/menu/default-rights setup, live destination permission diagnostics, numeric admin allowlist and one-time ARST administrator linking.
 
 ### Changed
 - Simplified navigation and rebuilt the connection center around a primary Telegram path, clear readiness states and platform-specific guides.

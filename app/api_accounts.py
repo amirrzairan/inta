@@ -2,16 +2,28 @@
 from __future__ import annotations
 
 import secrets
+from datetime import timedelta
 from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, ValidationError, field_validator
+from sqlalchemy.orm import Session
 
 from .config import BASE_URL, current_claims, decrypt, encrypt
 from .connectors import for_account
-from .db import Account, SessionLocal, utcnow
+from .db import Account, SessionLocal, User, utcnow
 from .seed import log_activity
+from .services.telegram import (
+    CHANNEL_ADMIN_RIGHTS,
+    DEFAULT_DESCRIPTION,
+    DEFAULT_SHORT_DESCRIPTION,
+    GROUP_ADMIN_RIGHTS,
+    PUBLIC_COMMANDS,
+    admin_link_digest,
+    normalize_telegram_user_ids,
+    telegram_settings,
+)
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
@@ -36,6 +48,25 @@ class SendTestPayload(BaseModel):
         if not value:
             raise ValueError("Test message cannot be empty")
         return value
+
+
+class TelegramBotSettingsPayload(BaseModel):
+    description: str = Field(default=DEFAULT_DESCRIPTION, max_length=512)
+    short_description: str = Field(default=DEFAULT_SHORT_DESCRIPTION, max_length=120)
+    admin_user_ids: list[str] = Field(default_factory=list, max_length=50)
+
+    @field_validator("description", "short_description")
+    @classmethod
+    def clean_description(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("admin_user_ids")
+    @classmethod
+    def validate_admin_ids(cls, values: list[str]) -> list[str]:
+        normalized = normalize_telegram_user_ids(values)
+        if len(normalized) != len(values):
+            raise ValueError("Telegram admin IDs must be unique positive numbers")
+        return normalized
 
 
 class TelegramConnectPayload(BaseModel):
@@ -66,11 +97,14 @@ def _require_admin(claims: dict) -> None:
 
 
 def _safe_meta(meta: dict | None) -> dict:
-    """Never return values whose names imply credentials."""
+    """Never return credentials, link challenges or administrator identities."""
     return {
         key: value
         for key, value in (meta or {}).items()
-        if not any(word in key.lower() for word in ("secret", "token", "password", "key"))
+        if not any(
+            word in key.lower()
+            for word in ("secret", "token", "password", "key", "admin", "challenge")
+        )
     }
 
 
@@ -115,6 +149,249 @@ def _telegram_call(token: str, method: str, payload: dict | None = None) -> tupl
         return ok, data, detail
     except Exception as exc:  # noqa: BLE001 - convert network failures to stable diagnostics
         return False, {}, _telegram_detail(exc, token)
+
+
+def _telegram_bot(data: dict) -> dict | None:
+    result = data.get("result") if isinstance(data, dict) else None
+    if not isinstance(result, dict) or not result.get("is_bot") or not result.get("id"):
+        return None
+    return result
+
+
+def _configure_telegram_bot(
+    account: Account,
+    payload: TelegramBotSettingsPayload | None = None,
+) -> dict:
+    """Apply the supported BotFather-style profile and command settings."""
+    token = decrypt(account.access_token) or ""
+    if not token:
+        return {"ok": False, "code": "missing_token", "detail": "Telegram bot token is missing"}
+
+    meta = dict(account.meta or {})
+    if payload is not None:
+        settings = {
+            "description": payload.description or DEFAULT_DESCRIPTION,
+            "short_description": payload.short_description or DEFAULT_SHORT_DESCRIPTION,
+        }
+        meta["telegram_admin_ids"] = payload.admin_user_ids
+    else:
+        settings = telegram_settings(meta)
+        meta["telegram_admin_ids"] = normalize_telegram_user_ids(meta.get("telegram_admin_ids"))
+    meta["telegram_bot_settings"] = settings
+
+    operations = [
+        ("commands", "setMyCommands", {"commands": PUBLIC_COMMANDS}),
+        ("description", "setMyDescription", {"description": settings["description"]}),
+        ("short_description", "setMyShortDescription", {"short_description": settings["short_description"]}),
+        ("menu", "setChatMenuButton", {"menu_button": {"type": "commands"}}),
+        (
+            "group_admin_rights",
+            "setMyDefaultAdministratorRights",
+            {"rights": GROUP_ADMIN_RIGHTS, "for_channels": False},
+        ),
+        (
+            "channel_admin_rights",
+            "setMyDefaultAdministratorRights",
+            {"rights": CHANNEL_ADMIN_RIGHTS, "for_channels": True},
+        ),
+    ]
+    results = []
+    for name, method, body in operations:
+        ok, _data, detail = _telegram_call(token, method, body)
+        results.append({"name": name, "ok": ok, "detail": detail})
+
+    all_ok = all(item["ok"] for item in results)
+    meta["telegram_configuration_status"] = "active" if all_ok else "partial"
+    meta["telegram_configuration_applied_at"] = utcnow().isoformat()
+    meta["telegram_configuration_errors"] = [
+        {"name": item["name"], "detail": item["detail"]}
+        for item in results
+        if not item["ok"]
+    ]
+    account.meta = meta
+    return {
+        "ok": all_ok,
+        "code": "configured" if all_ok else "partial",
+        "detail": "Telegram bot settings applied" if all_ok else "Some Telegram bot settings could not be applied",
+        "settings": settings,
+        "admin_user_ids": normalize_telegram_user_ids(meta.get("telegram_admin_ids")),
+        "results": results,
+    }
+
+
+def _telegram_admin_diagnostics(db: Session, account: Account) -> dict:
+    allowed_admin_ids = normalize_telegram_user_ids((account.meta or {}).get("telegram_admin_ids"))
+    effective_admin_ids = set(allowed_admin_ids)
+    linked_admins = []
+    for item in (account.meta or {}).get("telegram_admin_links") or []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            user = db.get(User, int(item.get("arst_user_id") or 0))
+        except (TypeError, ValueError):
+            user = None
+        active = bool(
+            user is not None
+            and user.is_active
+            and user.role in {"owner", "admin"}
+            and user.email == str(item.get("email") or "")
+        )
+        telegram_user_id = str(item.get("telegram_user_id") or "")
+        if active and telegram_user_id.isdigit():
+            effective_admin_ids.add(telegram_user_id)
+        linked_admins.append({
+            "telegram_user_id": telegram_user_id,
+            "email": str(item.get("email") or ""),
+            "linked_at": str(item.get("linked_at") or ""),
+            "active": active,
+            "role": user.role if user else "",
+        })
+    return {
+        "admin_user_ids": sorted(effective_admin_ids, key=int),
+        "allowed_admin_user_ids": allowed_admin_ids,
+        "linked_admins": linked_admins,
+    }
+
+
+def _telegram_diagnostics(db: Session, account: Account) -> dict:
+    """Read live Bot API configuration and destination permissions."""
+    token = decrypt(account.access_token) or ""
+    admin_diagnostics = _telegram_admin_diagnostics(db, account)
+    status_result = _telegram_status(account)
+    if not token or not status_result.get("ok"):
+        return {
+            **status_result,
+            **admin_diagnostics,
+            "bot": status_result.get("bot") or {},
+            "checks": [],
+            "settings": telegram_settings(account.meta),
+            "commands": [],
+            "menu_button": {},
+            "destination": {
+                "configured": bool(account.external_id),
+                "chat_id": account.external_id or "",
+                "reachable": False,
+                "can_publish": False,
+                "detail": status_result.get("detail", ""),
+            },
+        }
+
+    bot = status_result.get("bot") or {}
+    methods = {
+        "commands": ("getMyCommands", None),
+        "description": ("getMyDescription", None),
+        "short_description": ("getMyShortDescription", None),
+        "menu": ("getChatMenuButton", None),
+    }
+    live: dict[str, dict] = {}
+    for name, (method, body) in methods.items():
+        ok, data, detail = _telegram_call(token, method, body)
+        live[name] = {"ok": ok, "result": data.get("result") if ok else None, "detail": detail}
+
+    destination = {
+        "configured": bool(account.external_id),
+        "chat_id": account.external_id or "",
+        "reachable": False,
+        "chat_type": "",
+        "member_status": "",
+        "can_publish": False,
+        "detail": "No default destination is configured",
+    }
+    if account.external_id:
+        chat_ok, chat_data, chat_detail = _telegram_call(token, "getChat", {"chat_id": account.external_id})
+        chat_result = chat_data.get("result") if isinstance(chat_data, dict) else None
+        chat = chat_result if isinstance(chat_result, dict) else {}
+        destination.update({
+            "reachable": chat_ok,
+            "chat_type": str(chat.get("type") or ""),
+            "detail": chat_detail,
+        })
+        if chat_ok and bot.get("id"):
+            member_ok, member_data, member_detail = _telegram_call(token, "getChatMember", {
+                "chat_id": account.external_id,
+                "user_id": bot["id"],
+            })
+            member_result = member_data.get("result") if isinstance(member_data, dict) else None
+            member = member_result if isinstance(member_result, dict) else {}
+            member_status = str(member.get("status") or "")
+            chat_type = destination["chat_type"]
+            can_publish = bool(
+                member_ok
+                and (
+                    chat_type == "private"
+                    or member_status == "creator"
+                    or (
+                        member_status == "administrator"
+                        and (chat_type != "channel" or member.get("can_post_messages") is True)
+                    )
+                )
+            )
+            destination.update({
+                "member_status": member_status,
+                "can_publish": can_publish,
+                "detail": (
+                    "Destination permissions are ready"
+                    if can_publish
+                    else ("The bot does not have the required destination permissions" if member_ok else member_detail)
+                ),
+            })
+
+    commands_result = live["commands"].get("result")
+    commands = [item for item in commands_result if isinstance(item, dict)] if isinstance(commands_result, list) else []
+    description_result = live["description"].get("result")
+    description = description_result if isinstance(description_result, dict) else {}
+    short_result = live["short_description"].get("result")
+    short_description = short_result if isinstance(short_result, dict) else {}
+    menu_result = live["menu"].get("result")
+    menu = menu_result if isinstance(menu_result, dict) else {}
+    checks = [
+        {"key": "identity", "ok": True, "detail": "Bot token and identity are valid"},
+        {
+            "key": "webhook",
+            "ok": status_result.get("code") == "ready",
+            "detail": status_result.get("detail", ""),
+        },
+        {
+            "key": "commands",
+            "ok": live["commands"]["ok"] and {item.get("command") for item in commands} >= {item["command"] for item in PUBLIC_COMMANDS},
+            "detail": "Bot command menu is configured" if live["commands"]["ok"] else live["commands"]["detail"],
+        },
+        {
+            "key": "profile",
+            "ok": live["description"]["ok"] and live["short_description"]["ok"],
+            "detail": "Bot descriptions are configured" if live["description"]["ok"] and live["short_description"]["ok"] else "Bot description needs attention",
+        },
+        {
+            "key": "menu",
+            "ok": live["menu"]["ok"] and menu.get("type") == "commands",
+            "detail": "Command menu button is active" if live["menu"]["ok"] else live["menu"]["detail"],
+        },
+    ]
+    if destination["configured"]:
+        checks.append({
+            "key": "destination",
+            "ok": destination["can_publish"],
+            "detail": destination["detail"],
+        })
+
+    return {
+        **status_result,
+        "bot": {
+            **bot,
+            "can_join_groups": bool(bot.get("can_join_groups")),
+            "can_read_all_group_messages": bool(bot.get("can_read_all_group_messages")),
+            "supports_inline_queries": bool(bot.get("supports_inline_queries")),
+        },
+        "settings": {
+            "description": str(description.get("description") or telegram_settings(account.meta)["description"]),
+            "short_description": str(short_description.get("short_description") or telegram_settings(account.meta)["short_description"]),
+        },
+        "commands": commands,
+        "menu_button": menu,
+        **admin_diagnostics,
+        "destination": destination,
+        "checks": checks,
+    }
 
 
 def _public_https_base_url() -> bool:
@@ -174,9 +451,13 @@ def _telegram_status(account: Account, *, refresh: bool = True) -> dict:
     if not bot_ok:
         account.status = "error"
         return {"ok": False, "code": "invalid_token", "detail": bot_detail}
-    bot = bot_data.get("result") or {}
+    bot = _telegram_bot(bot_data)
+    if not bot:
+        account.status = "error"
+        return {"ok": False, "code": "invalid_identity", "detail": "Telegram returned an invalid bot identity"}
     hook_ok, hook_data, hook_detail = _telegram_call(token, "getWebhookInfo") if refresh else (False, {}, "")
-    hook = hook_data.get("result") or {}
+    hook_result = hook_data.get("result") if isinstance(hook_data, dict) else None
+    hook = hook_result if isinstance(hook_result, dict) else {}
     expected_url = _telegram_webhook_url(account.id)
     active = bool(hook_ok and expected_url and hook.get("url") == expected_url and not hook.get("last_error_message"))
     meta = dict(account.meta or {})
@@ -187,7 +468,14 @@ def _telegram_status(account: Account, *, refresh: bool = True) -> dict:
         "ok": bot_ok,
         "code": "ready" if active else ("outbound_only" if bot_ok else "invalid_token"),
         "detail": "Telegram bot and webhook are ready" if active else (hook_detail if not hook_ok else "Bot is valid; inbound webhook is not active"),
-        "bot": {"id": bot.get("id"), "username": bot.get("username"), "first_name": bot.get("first_name")},
+        "bot": {
+            "id": bot.get("id"),
+            "username": bot.get("username"),
+            "first_name": bot.get("first_name"),
+            "can_join_groups": bool(bot.get("can_join_groups")),
+            "can_read_all_group_messages": bool(bot.get("can_read_all_group_messages")),
+            "supports_inline_queries": bool(bot.get("supports_inline_queries")),
+        },
         "webhook": {
             "active": active,
             "url": hook.get("url") or "",
@@ -201,7 +489,9 @@ def _connect_telegram(payload: TelegramConnectPayload, claims: dict) -> dict:
     bot_ok, bot_data, detail = _telegram_call(payload.bot_token, "getMe")
     if not bot_ok:
         raise HTTPException(status_code=422, detail=f"Telegram token could not be verified: {detail}")
-    bot = bot_data.get("result") or {}
+    bot = _telegram_bot(bot_data)
+    if not bot:
+        raise HTTPException(status_code=422, detail="Telegram returned an invalid bot identity")
     bot_id = str(bot.get("id") or "")
     username = str(bot.get("username") or "")
     db = SessionLocal()
@@ -224,6 +514,7 @@ def _connect_telegram(payload: TelegramConnectPayload, claims: dict) -> dict:
         db.commit()
         db.refresh(account)
         webhook = _register_telegram_webhook(account)
+        configuration = _configure_telegram_bot(account)
         db.commit()
         db.refresh(account)
         log_activity(
@@ -239,6 +530,7 @@ def _connect_telegram(payload: TelegramConnectPayload, claims: dict) -> dict:
             "telegram": {
                 "bot": {"id": bot.get("id"), "username": username, "first_name": bot.get("first_name")},
                 "webhook": webhook,
+                "configuration": configuration,
             },
         }
     finally:
@@ -252,7 +544,9 @@ def inspect_telegram(payload: TelegramConnectPayload, claims: dict = Depends(cur
     ok, data, detail = _telegram_call(payload.bot_token, "getMe")
     if not ok:
         raise HTTPException(status_code=422, detail=f"Telegram token could not be verified: {detail}")
-    bot = data.get("result") or {}
+    bot = _telegram_bot(data)
+    if not bot:
+        raise HTTPException(status_code=422, detail="Telegram returned an invalid bot identity")
     return {
         "ok": True,
         "bot": {
@@ -300,6 +594,129 @@ def register_telegram_webhook(account_id: int, claims: dict = Depends(current_cl
         db.commit()
         log_activity(db, claims["email"], "account.telegram_webhook", f"Telegram #{account.id} · {result['code']}", "success" if result["ok"] else "warning")
         return {**result, "account": _account_dict(account)}
+    finally:
+        db.close()
+
+
+@router.get("/{account_id}/telegram/diagnostics")
+def telegram_diagnostics(account_id: int, claims: dict = Depends(current_claims)):
+    _require_admin(claims)
+    db = SessionLocal()
+    try:
+        account = db.get(Account, account_id)
+        if not account or account.platform != "telegram":
+            raise HTTPException(status_code=404, detail="Telegram account not found")
+        result = _telegram_diagnostics(db, account)
+        db.commit()
+        return {**result, "account": _account_dict(account)}
+    finally:
+        db.close()
+
+
+@router.put("/{account_id}/telegram/settings")
+def update_telegram_settings(
+    account_id: int,
+    payload: TelegramBotSettingsPayload,
+    claims: dict = Depends(current_claims),
+):
+    _require_admin(claims)
+    db = SessionLocal()
+    try:
+        account = db.get(Account, account_id)
+        if not account or account.platform != "telegram":
+            raise HTTPException(status_code=404, detail="Telegram account not found")
+        result = _configure_telegram_bot(account, payload)
+        db.commit()
+        log_activity(
+            db,
+            claims["email"],
+            "account.telegram_settings",
+            f"Telegram #{account.id} · {result['code']}",
+            "success" if result["ok"] else "warning",
+        )
+        return {**result, "account": _account_dict(account)}
+    finally:
+        db.close()
+
+
+@router.post("/{account_id}/telegram/admin-link")
+def create_telegram_admin_link(account_id: int, claims: dict = Depends(current_claims)):
+    """Issue a one-time command that links a Telegram identity to this ARST admin."""
+    _require_admin(claims)
+    db = SessionLocal()
+    try:
+        account = db.get(Account, account_id)
+        if not account or account.platform != "telegram":
+            raise HTTPException(status_code=404, detail="Telegram account not found")
+        code = secrets.token_urlsafe(12)
+        expires_at = utcnow() + timedelta(minutes=10)
+        meta = dict(account.meta or {})
+        meta["telegram_admin_link_secret"] = {
+            "digest": admin_link_digest(account.id, code),
+            "expires_at": expires_at.isoformat(),
+            "arst_user_id": str(claims.get("sub") or ""),
+            "email": str(claims.get("email") or ""),
+            "role": str(claims.get("role") or ""),
+        }
+        account.meta = meta
+        db.commit()
+        log_activity(
+            db,
+            claims["email"],
+            "account.telegram_admin_link",
+            f"Telegram #{account.id} · one-time admin link created",
+            "info",
+        )
+        return {
+            "ok": True,
+            "command": f"/link {code}",
+            "expires_at": expires_at.isoformat(),
+            "bot_username": str((account.meta or {}).get("bot_username") or ""),
+        }
+    finally:
+        db.close()
+
+
+@router.delete("/{account_id}/telegram/admin-links/{telegram_user_id}")
+def delete_telegram_admin_link(
+    account_id: int,
+    telegram_user_id: str,
+    claims: dict = Depends(current_claims),
+):
+    _require_admin(claims)
+    if not telegram_user_id.isdigit() or int(telegram_user_id) <= 0:
+        raise HTTPException(status_code=422, detail="Invalid Telegram user ID")
+    db = SessionLocal()
+    try:
+        account = db.get(Account, account_id)
+        if not account or account.platform != "telegram":
+            raise HTTPException(status_code=404, detail="Telegram account not found")
+        meta = dict(account.meta or {})
+        existing_links = [
+            item for item in (meta.get("telegram_admin_links") or []) if isinstance(item, dict)
+        ]
+        found = any(
+            str(item.get("telegram_user_id") or "") == telegram_user_id
+            for item in existing_links
+        )
+        if not found:
+            raise HTTPException(status_code=404, detail="Linked Telegram administrator not found")
+        links = [
+            item
+            for item in existing_links
+            if str(item.get("telegram_user_id") or "") != telegram_user_id
+        ]
+        meta["telegram_admin_links"] = links
+        account.meta = meta
+        db.commit()
+        log_activity(
+            db,
+            claims["email"],
+            "account.telegram_admin_unlink",
+            f"Telegram user {telegram_user_id} unlinked from bot account #{account.id}",
+            "info",
+        )
+        return {"ok": True}
     finally:
         db.close()
 
@@ -429,7 +846,9 @@ async def update_account(account_id: int, request: Request, claims: dict = Depen
                 ok, bot_data, detail = _telegram_call(new_token, "getMe")
                 if not ok:
                     raise HTTPException(status_code=422, detail=f"Telegram token could not be verified: {detail}")
-                bot = bot_data.get("result") or {}
+                bot = _telegram_bot(bot_data)
+                if not bot:
+                    raise HTTPException(status_code=422, detail="Telegram returned an invalid bot identity")
                 bot_id = str(bot.get("id") or "")
                 duplicate = next(
                     (
@@ -462,6 +881,8 @@ async def update_account(account_id: int, request: Request, claims: dict = Depen
                 key: value
                 for key, value in data["meta"].items()
                 if not any(word in key.lower() for word in ("secret", "token", "password", "key"))
+                and not key.lower().startswith(("telegram_", "webhook_"))
+                and key.lower() not in {"bot_id", "bot_username"}
             }
             account.meta = {**(account.meta or {}), **safe_updates}
 
@@ -470,6 +891,7 @@ async def update_account(account_id: int, request: Request, claims: dict = Depen
             if not webhook["ok"] and webhook["code"] != "needs_base_url":
                 db.rollback()
                 raise HTTPException(status_code=422, detail=f"New Telegram token is valid, but webhook setup failed: {webhook['detail']}")
+            _configure_telegram_bot(account)
         db.commit()
         db.refresh(account)
 

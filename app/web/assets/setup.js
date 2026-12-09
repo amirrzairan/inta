@@ -72,7 +72,9 @@ function renderStartProgress() {
     {
       done: Boolean(telegram), icon: 'telegram', title: fa ? 'اتصال بات تلگرام' : 'Connect a Telegram bot',
       text: telegram ? (fa ? `${telegram.handle || telegram.title} به فضای کاری اضافه شده است.` : `${telegram.handle || telegram.title} is in your workspace.`) : (fa ? 'توکن BotFather را اعتبارسنجی و امن ذخیره کنید.' : 'Verify and securely store a BotFather token.'),
-      action: `<button class="btn ${telegram ? 'btn-secondary' : 'btn-primary'} btn-sm" ${!isAdmin ? 'disabled' : ''} onclick="openTelegramWizard()">${telegram ? (fa ? 'اتصال بات دیگر' : 'Add another bot') : (fa ? 'شروع اتصال' : 'Start setup')}</button>`,
+      action: telegram
+        ? `<button class="btn btn-secondary btn-sm" ${!isAdmin ? 'disabled' : ''} onclick="openTelegramBotSettings(${telegram.id})">${fa ? 'تنظیمات ربات' : 'Bot settings'}</button>`
+        : `<button class="btn btn-primary btn-sm" ${!isAdmin ? 'disabled' : ''} onclick="openTelegramWizard()">${fa ? 'شروع اتصال' : 'Start setup'}</button>`,
     },
     {
       done: telegram?.status === 'connected', icon: 'zap', title: fa ? 'فعال‌سازی پیام‌های ورودی' : 'Enable inbound messages',
@@ -139,7 +141,8 @@ function renderTelegramWizard() {
   if (_telegramSetup.step === 3) {
     const account = _telegramSetup.result?.account || {};
     const webhook = _telegramSetup.result?.telegram?.webhook || {};
-    content = `<div class="tg-success"><span class="tg-success-icon">${icon('check',30)}</span><h4>${fa ? 'بات تلگرام متصل شد' : 'Telegram bot connected'}</h4><p><b>${esc(account.title || '')}</b> <span>${esc(account.handle || '')}</span></p><div class="tg-result-grid"><div><span>${icon('check_circle',15)}</span><b>${fa ? 'توکن' : 'Token'}</b><small>${fa ? 'معتبر و رمزنگاری‌شده' : 'Verified and encrypted'}</small></div><div class="${webhook.ok ? '' : 'warn'}"><span>${icon(webhook.ok ? 'check_circle' : 'alert',15)}</span><b>${fa ? 'پیام ورودی' : 'Inbound messages'}</b><small>${webhook.ok ? (fa ? 'وبهوک فعال' : 'Webhook active') : (fa ? 'نیازمند HTTPS' : 'HTTPS required')}</small></div><div><span>${icon('send',15)}</span><b>${fa ? 'ارسال خروجی' : 'Outbound send'}</b><small>${fa ? 'آماده تست' : 'Ready to test'}</small></div></div>${!webhook.ok ? `<div class="tg-final-warning">${icon('info',15)} ${esc(telegramFriendlyError(webhook.detail))}</div>` : ''}<div class="tg-wizard-actions"><button class="btn btn-secondary" type="button" id="tg-finish">${fa ? 'بستن' : 'Close'}</button><button class="btn btn-primary" type="button" id="tg-send-test">${icon('send',15)} ${fa ? 'ارسال پیام آزمایشی' : 'Send a test message'}</button></div></div>`;
+    const configuration = _telegramSetup.result?.telegram?.configuration || {};
+    content = `<div class="tg-success"><span class="tg-success-icon">${icon('check',30)}</span><h4>${fa ? 'بات تلگرام متصل شد' : 'Telegram bot connected'}</h4><p><b>${esc(account.title || '')}</b> <span>${esc(account.handle || '')}</span></p><div class="tg-result-grid"><div><span>${icon('check_circle',15)}</span><b>${fa ? 'توکن' : 'Token'}</b><small>${fa ? 'معتبر و رمزنگاری‌شده' : 'Verified and encrypted'}</small></div><div class="${webhook.ok ? '' : 'warn'}"><span>${icon(webhook.ok ? 'check_circle' : 'alert',15)}</span><b>${fa ? 'پیام ورودی' : 'Inbound messages'}</b><small>${webhook.ok ? (fa ? 'وبهوک فعال' : 'Webhook active') : (fa ? 'نیازمند HTTPS' : 'HTTPS required')}</small></div><div class="${configuration.ok ? '' : 'warn'}"><span>${icon(configuration.ok ? 'check_circle' : 'alert',15)}</span><b>${fa ? 'پروفایل و فرمان‌ها' : 'Profile and commands'}</b><small>${configuration.ok ? (fa ? 'خودکار اعمال شد' : 'Applied automatically') : (fa ? 'نیازمند بررسی' : 'Needs attention')}</small></div><div><span>${icon('send',15)}</span><b>${fa ? 'ارسال خروجی' : 'Outbound send'}</b><small>${fa ? 'آماده تست' : 'Ready to test'}</small></div></div>${!webhook.ok ? `<div class="tg-final-warning">${icon('info',15)} ${esc(telegramFriendlyError(webhook.detail))}</div>` : ''}${!configuration.ok ? `<div class="tg-final-warning">${icon('info',15)} ${fa ? 'بعضی تنظیمات پروفایل ربات اعمال نشد؛ از «تنظیمات ربات» دوباره بررسی کنید.' : 'Some bot profile settings were not applied; retry from Bot settings.'}</div>` : ''}<div class="tg-wizard-actions"><button class="btn btn-secondary" type="button" id="tg-finish">${fa ? 'بستن' : 'Close'}</button><button class="btn btn-primary" type="button" id="tg-send-test">${icon('send',15)} ${fa ? 'ارسال پیام آزمایشی' : 'Send a test message'}</button></div></div>`;
   }
   root.innerHTML = `${telegramWizardSteps()}<div class="tg-step-content">${content}</div>`;
   bindTelegramWizard();
@@ -213,6 +216,124 @@ async function activateTelegramWebhook(id) {
     toast(result.ok ? (NX.lang === 'fa' ? 'وبهوک تلگرام فعال شد.' : 'Telegram webhook activated.') : telegramFriendlyError(result.detail), result.ok ? 'success' : 'warning');
     refreshAfterTelegramChange();
   } catch (error) { toast(telegramFriendlyError(error.message), 'danger'); }
+}
+
+async function openTelegramBotSettings(id) {
+  if (!['owner', 'admin'].includes(NX.user?.role)) return toast(t('admin_only'), 'warning');
+  document.querySelector('.telegram-settings-modal')?.remove();
+  const fa = NX.lang === 'fa';
+  const el = document.createElement('div');
+  el.className = 'modal telegram-settings-modal';
+  el.innerHTML = `<div class="modal-backdrop" data-tg-settings-close></div><div class="modal-content modal-wide telegram-settings" role="dialog" aria-modal="true"><div class="modal-header"><div><span class="tg-modal-kicker">Telegram Bot API</span><h3>${fa ? 'تنظیمات و دسترسی ربات' : 'Bot settings and access'}</h3></div><button class="icon-btn" data-tg-settings-close>${icon('x',16)}</button></div><div class="modal-body" id="telegram-settings-body"><div class="settings-loading">${icon('refresh',20)} ${fa ? 'در حال خواندن تنظیمات زنده…' : 'Loading live settings…'}</div></div></div>`;
+  el.querySelectorAll('[data-tg-settings-close]').forEach(node => node.addEventListener('click', () => el.remove()));
+  document.body.appendChild(el);
+  try {
+    const diagnostics = await api(`/accounts/${id}/telegram/diagnostics`);
+    renderTelegramBotSettings(el, id, diagnostics);
+  } catch (error) {
+    const body = el.querySelector('#telegram-settings-body');
+    if (body) body.innerHTML = `<div class="channels-empty danger-text">${icon('alert',28)}<p>${esc(telegramFriendlyError(error.message))}</p></div>`;
+  }
+}
+
+function renderTelegramBotSettings(el, id, diagnostics) {
+  const fa = NX.lang === 'fa';
+  const body = el.querySelector('#telegram-settings-body');
+  if (!body) return;
+  const bot = diagnostics.bot || {};
+  const destination = diagnostics.destination || {};
+  const checks = diagnostics.checks || [];
+  const adminIds = diagnostics.allowed_admin_user_ids || [];
+  const linkedAdmins = diagnostics.linked_admins || [];
+  const checkLabels = {
+    identity: fa ? 'هویت و توکن' : 'Identity and token',
+    webhook: fa ? 'وبهوک امن' : 'Secure webhook',
+    commands: fa ? 'فرمان‌های ربات' : 'Bot commands',
+    profile: fa ? 'توضیحات پروفایل' : 'Profile descriptions',
+    menu: fa ? 'منوی فرمان‌ها' : 'Command menu',
+    destination: fa ? 'دسترسی مقصد' : 'Destination access',
+  };
+  body.innerHTML = `
+    <div class="tg-settings-summary">
+      <div class="tg-bot-found"><span>${icon('telegram',22)}</span><div><small>${fa ? 'ربات متصل' : 'Connected bot'}</small><b>${esc(bot.first_name || diagnostics.account?.title || 'Telegram Bot')}</b><em>@${esc(bot.username || '')}</em></div></div>
+      <div class="tg-live-checks">${checks.map(check => `<div class="${check.ok ? 'ok' : 'warn'}"><span>${icon(check.ok ? 'check_circle' : 'alert',14)}</span><b>${esc(checkLabels[check.key] || check.key)}</b><small>${esc(check.detail || '')}</small></div>`).join('')}</div>
+    </div>
+    <form id="telegram-bot-settings-form" class="tg-settings-grid">
+      <section>
+        <div class="form-section"><span class="form-section-number">۱</span><span><b>${fa ? 'پروفایل BotFather' : 'BotFather profile'}</b><small>${fa ? 'توضیحات و منوی فرمان‌ها مستقیم روی ربات اعمال می‌شوند.' : 'Descriptions and commands are applied directly to the bot.'}</small></span></div>
+        <label><span>${fa ? 'توضیح کامل ربات' : 'Bot description'}</span><textarea class="input" id="tg-bot-description" maxlength="512" rows="4">${esc(diagnostics.settings?.description || '')}</textarea></label>
+        <label><span>${fa ? 'توضیح کوتاه' : 'Short description'}</span><input class="input" id="tg-bot-short-description" maxlength="120" value="${esc(diagnostics.settings?.short_description || '')}"></label>
+        <div class="tg-capabilities">
+          <span class="${bot.can_join_groups ? 'ok' : 'warn'}">${icon(bot.can_join_groups ? 'check' : 'alert',12)} ${fa ? 'عضویت در گروه' : 'Join groups'}</span>
+          <span class="${bot.can_read_all_group_messages ? 'ok' : 'warn'}">${icon(bot.can_read_all_group_messages ? 'check' : 'info',12)} ${fa ? 'خواندن همه پیام‌های گروه' : 'Read all group messages'}</span>
+          <span class="${bot.supports_inline_queries ? 'ok' : ''}">${icon(bot.supports_inline_queries ? 'check' : 'info',12)} Inline mode</span>
+        </div>
+        ${!bot.can_read_all_group_messages ? `<div class="tg-settings-note">${icon('info',14)} ${fa ? 'Privacy Mode گروه فعال است. اگر ربات باید همه پیام‌های گروه را ببیند، در BotFather از /setprivacy آن را غیرفعال کنید؛ Bot API اجازه تغییر خودکار این گزینه را نمی‌دهد.' : 'Group Privacy Mode is enabled. Disable it with /setprivacy in BotFather if the bot must read every group message; Bot API cannot change this setting.'}</div>` : ''}
+      </section>
+      <section>
+        <div class="form-section"><span class="form-section-number">۲</span><span><b>${fa ? 'دسترسی مدیریتی امن' : 'Secure administrator access'}</b><small>${fa ? 'فرمان‌های عمومی برای همه‌اند؛ فرمان مدیریتی فقط برای شناسه‌های مجاز است.' : 'Public commands work for everyone; admin commands require an allowed identity.'}</small></span></div>
+        <label><span>${fa ? 'Telegram User IDهای مجاز' : 'Allowed Telegram user IDs'}</span><textarea class="input ltr-field" id="tg-admin-ids" rows="3" placeholder="123456789, 987654321">${esc(adminIds.join(', '))}</textarea><small>${fa ? 'هر شناسه باید عددی باشد. کاربر با فرمان /id شناسهٔ خودش را می‌بیند.' : 'IDs must be numeric. Users can discover their ID with /id.'}</small></label>
+        <div class="tg-admin-link-box">
+          <div><b>${fa ? 'پیوند با نقش ARST' : 'Link an ARST role'}</b><p>${fa ? 'یک کد یک‌بارمصرف بسازید و در چت خصوصی ربات ارسال کنید. کد ۱۰ دقیقه اعتبار دارد.' : 'Create a one-time code and send it in the bot’s private chat. It expires in 10 minutes.'}</p></div>
+          <button class="btn btn-secondary btn-sm" type="button" id="tg-create-admin-link">${icon('shield',13)} ${fa ? 'ساخت کد اتصال' : 'Create link code'}</button>
+          ${linkedAdmins.length ? `<div class="tg-linked-admins">${linkedAdmins.map(item => `<span class="${item.active ? 'ok' : 'stale'}">${icon(item.active ? 'check_circle' : 'alert',12)} <b>${esc(item.email || '')}</b><code>${esc(item.telegram_user_id || '')}</code>${!item.active ? `<em>${fa ? 'غیرفعال' : 'inactive'}</em>` : ''}<button class="icon-btn danger-text" type="button" data-tg-unlink="${esc(item.telegram_user_id || '')}" title="${fa ? 'لغو دسترسی' : 'Revoke access'}">${icon('x',11)}</button></span>`).join('')}</div>` : ''}
+          <div class="tg-link-result hidden" id="tg-link-result"></div>
+        </div>
+        <div class="tg-destination-box ${destination.can_publish ? 'ok' : destination.configured ? 'warn' : ''}">
+          <span>${icon(destination.can_publish ? 'check_circle' : 'send',15)}</span><div><b>${fa ? 'مقصد پیش‌فرض' : 'Default destination'}</b><p>${destination.configured ? `${esc(destination.chat_id)} · ${esc(destination.chat_type || 'unknown')} · ${esc(destination.can_publish ? (destination.member_status || 'ready') : (destination.detail || destination.member_status || 'needs attention'))}` : (fa ? 'تنظیم نشده؛ ارسال خصوصی همچنان از اینباکس ممکن است.' : 'Not configured; direct replies still work from the inbox.')}</p></div>
+        </div>
+      </section>
+      <div class="tg-settings-actions"><button class="btn btn-secondary" type="button" data-tg-settings-close>${fa ? 'بستن' : 'Close'}</button><button class="btn btn-ghost" type="button" id="tg-refresh-settings">${icon('refresh',13)} ${fa ? 'بررسی دوباره' : 'Refresh'}</button><button class="btn btn-primary" type="submit" id="tg-save-settings">${icon('check_circle',13)} ${fa ? 'اعمال تنظیمات روی ربات' : 'Apply bot settings'}</button></div>
+    </form>`;
+  body.querySelectorAll('[data-tg-settings-close]').forEach(node => node.addEventListener('click', () => el.remove()));
+  body.querySelector('#tg-refresh-settings')?.addEventListener('click', async event => {
+    const refreshButton = event.currentTarget;
+    refreshButton.disabled = true;
+    try {
+      const fresh = await api(`/accounts/${id}/telegram/diagnostics`);
+      renderTelegramBotSettings(el, id, fresh);
+    } catch (error) { toast(telegramFriendlyError(error.message), 'danger'); refreshButton.disabled = false; }
+  });
+  body.querySelector('#telegram-bot-settings-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const save = body.querySelector('#tg-save-settings');
+    const rawIds = body.querySelector('#tg-admin-ids').value.split(/[\s,]+/).map(value => value.trim()).filter(Boolean);
+    if (rawIds.some(value => !/^\d+$/.test(value))) return toast(fa ? 'شناسه‌های مدیر باید فقط عدد باشند.' : 'Administrator IDs must contain digits only.', 'warning');
+    save.disabled = true;
+    try {
+      const result = await api(`/accounts/${id}/telegram/settings`, { method: 'PUT', body: {
+        description: body.querySelector('#tg-bot-description').value.trim(),
+        short_description: body.querySelector('#tg-bot-short-description').value.trim(),
+        admin_user_ids: [...new Set(rawIds)],
+      } });
+      toast(result.ok ? (fa ? 'تنظیمات ربات با موفقیت اعمال شد.' : 'Bot settings applied successfully.') : (fa ? 'بخشی از تنظیمات اعمال نشد؛ جزئیات را بررسی کنید.' : 'Some settings could not be applied.'), result.ok ? 'success' : 'warning');
+      const fresh = await api(`/accounts/${id}/telegram/diagnostics`);
+      renderTelegramBotSettings(el, id, fresh);
+    } catch (error) { toast(telegramFriendlyError(error.message), 'danger'); save.disabled = false; }
+  });
+  body.querySelectorAll('[data-tg-unlink]').forEach(button => button.addEventListener('click', async () => {
+    const telegramUserId = button.dataset.tgUnlink;
+    if (!window.confirm(fa ? 'دسترسی مدیریتی این حساب تلگرام لغو شود؟' : 'Revoke this Telegram administrator link?')) return;
+    button.disabled = true;
+    try {
+      await api(`/accounts/${id}/telegram/admin-links/${telegramUserId}`, { method: 'DELETE' });
+      toast(fa ? 'دسترسی مدیریتی لغو شد.' : 'Administrator access revoked.');
+      const fresh = await api(`/accounts/${id}/telegram/diagnostics`);
+      renderTelegramBotSettings(el, id, fresh);
+    } catch (error) { toast(telegramFriendlyError(error.message), 'danger'); button.disabled = false; }
+  }));
+  body.querySelector('#tg-create-admin-link')?.addEventListener('click', async event => {
+    const linkButton = event.currentTarget;
+    linkButton.disabled = true;
+    try {
+      const result = await api(`/accounts/${id}/telegram/admin-link`, { method: 'POST' });
+      const output = body.querySelector('#tg-link-result');
+      output.classList.remove('hidden');
+      output.innerHTML = `<code>${esc(result.command)}</code><button class="icon-btn" type="button" title="${fa ? 'کپی' : 'Copy'}">${icon('copy',14)}</button><small>${fa ? 'این فرمان را فقط در چت خصوصی ربات بفرستید.' : 'Send this command only in the bot’s private chat.'}</small>`;
+      output.querySelector('button').addEventListener('click', () => copyText(result.command));
+      linkButton.disabled = false;
+    } catch (error) { toast(telegramFriendlyError(error.message), 'danger'); linkButton.disabled = false; }
+  });
 }
 
 function openTelegramTest(id, defaultTo = '') {
