@@ -18,6 +18,8 @@
 - پنل اصلی از مسیر «شروع سریع» کاربر را مستقیم به راه‌اندازی Telegram Bot API می‌برد؛ فرم عمومی و مبهم قبلی برای تلگرام استفاده نمی‌شود.
 - Wizard ابتدا token را بدون ذخیره با `getMe` بررسی می‌کند، هویت بات را نشان می‌دهد و فقط بعد از تأیید آن را Fernet-encrypted ذخیره می‌کند.
 - با `BASE_URL` عمومی HTTPS، webhook و secret تصادفی اختصاصی هر account خودکار ثبت می‌شوند؛ وضعیت `getWebhookInfo`، خطای قابل‌فهم و ارسال پیام آزمایشی واقعی در UI در دسترس است.
+- پروفایل ربات، منوی فرمان‌ها (`/start`، `/help`، `/status`، `/id`، `/stop` و `/link`) و حداقل دسترسی پیشنهادی گروه/کانال خودکار روی Bot API اعمال می‌شوند؛ diagnostics زنده دسترسی مقصد را با `getChatMember` بررسی می‌کند.
+- فرمان‌های عمومی برای همه‌اند اما `/admin_status` فقط برای Telegram User IDهای allowlist یا مدیر ARST که با کد یک‌بارمصرف ده‌دقیقه‌ای در چت خصوصی لینک شده فعال است.
 - مسیر inbound برابر `/api/webhooks/telegram/{account_id}` است و هدر `X-Telegram-Bot-Api-Secret-Token` برای همان account همیشه بررسی می‌شود.
 - production بدون دادهٔ نمونه بالا می‌آید (`NEXA_SEED_DEMO=0`) و Aurora فقط دادهٔ live احراز‌شده را نمایش می‌دهد.
 
