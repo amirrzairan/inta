@@ -125,11 +125,11 @@ docker compose --profile bridge up -d
 | `JWT_SECRET` | خودکار | اگر نباشد در `data/secrets.env` ساخته می‌شود |
 | `FERNET_KEY` | خودکار | کلید رمزنگاری توکن‌های پلتفرم |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | ایمیل محلی / رمز تصادفی | فقط اولین boot؛ اگر رمز تنظیم نشده باشد در `data/initial-admin-password.txt` با دسترسی `0600` ساخته و پس از تغییر رمز مالک حذف می‌شود |
-| `META_WEBHOOK_SECRET` | خالی (demo) | secret امضای وبهوک متا — اگر خالی باشد امضا اعتبارسنجی نمی‌شود (هشدار در لاگ)؛ با `openssl rand -hex 32` تنظیم کنید |
+| `META_WEBHOOK_SECRET` | خالی | secret امضای وبهوک متا؛ اگر خالی باشد inbound متا با 503 غیرفعال است. با `openssl rand -hex 32` تنظیم کنید |
 | `META_VERIFY_TOKEN` | خالی | برای handshake اولیهٔ متا (hub.challenge)؛ اگر خالی باشد GET وبهوک 503 می‌دهد |
-| `SLACK_SIGNING_SECRET` | خالی | اگر تنظیم شود، امضای HMAC-SHA256 اسلاک اجباری است |
-| `TELEGRAM_WEBHOOK_SECRET` | — | اگر تنظیم شود، هدر `X-Telegram-Bot-Api-Secret-Token` الزامی است |
+| `SLACK_SIGNING_SECRET` | خالی | secret رسمی Slack App؛ اگر خالی باشد inbound اسلاک با 503 غیرفعال است و در همهٔ درخواست‌ها HMAC اجباری است |
 | `NEXA_DATA_DIR` | `./data` | مسیر داده (دیتابیس، مدیا، secrets) |
+| `NEXA_SEED_DEMO` | `0` | فقط برای دیتابیس ایزولهٔ نمایشی روی `1`؛ production خالی و واقعی می‌ماند |
 
 ## ۳.۱ نصب کاملاً آفلاین (wheelhouse اختیاری در مخزن)
 
@@ -174,8 +174,13 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 ### Accounts — `/api/accounts`
 | متد | مسیر | توضیح |
 |---|---|---|
-| GET/POST | `/api/accounts` | لیست/ساخت کانال (توکن‌ها Fernet-encrypted) |
-| PUT/DELETE | `/api/accounts/{id}` | ویرایش/حذف |
+| GET/POST | `/api/accounts` | لیست/ساخت کانال‌های غیرتلگرام (توکن‌ها Fernet-encrypted) |
+| POST | `/api/accounts/telegram/inspect` | اعتبارسنجی موقت token با `getMe`، بدون ذخیره |
+| POST | `/api/accounts/telegram/connect` | اعتبارسنجی، ذخیرهٔ رمزگذاری‌شده، هویت بات و ثبت خودکار webhook |
+| GET | `/api/accounts/{id}/telegram/status` | بررسی زندهٔ token و `getWebhookInfo` |
+| POST | `/api/accounts/{id}/telegram/webhook` | ثبت/بازیابی webhook امن account |
+| POST | `/api/accounts/{id}/send-test` | تحویل واقعی پیام آزمایشی |
+| PUT/DELETE | `/api/accounts/{id}` | ویرایش/حذف؛ مقدار credential خالی secret ذخیره‌شده را حفظ می‌کند |
 | POST | `/api/accounts/{id}/test` | تست اتصال (status کانکتور) |
 
 ### Inbox — `/api/inbox`
@@ -217,14 +222,14 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 ### Webhooks — عمومی با راز
 | متد | مسیر | تأیید |
 |---|---|---|
-| POST | `/api/webhooks/telegram/{secret}` | تطبیق secret_token |
+| POST | `/api/webhooks/telegram/{account_id}` | انتخاب account صحیح + تطبیق اجباری secret اختصاصی در `X-Telegram-Bot-Api-Secret-Token` |
 | POST | `/api/webhooks/meta` | `X-Hub-Signature-256` (HMAC-SHA256 روی بدنه خام) |
 | GET | `/api/webhooks/meta` | verification challenge متا (`hub.challenge`) |
 | POST | `/api/webhooks/bridge/{token}` | توکن bridge |
-| POST | `/api/webhooks/slack` | Events API اسلاک (`url_verification` + `event_callback`)؛ HMAC وقتی `SLACK_SIGNING_SECRET` ست باشد |
+| POST | `/api/webhooks/slack` | Events API اسلاک (`url_verification` + `event_callback`)؛ `SLACK_SIGNING_SECRET` و HMAC همیشه اجباری |
 | POST | `/api/webhooks/relay/{bridge_token}` | رلهٔ companion برای پلتفرم‌های Gateway (دیسکورد) — همان bridge_token کانال |
 
-ثبت وبهوک تلگرام: در پنل ← کانال‌ها ← «ثبت وبهوک» (یا دستی: `https://api.telegram.org/bot<token>/setWebhook?url=<BASE_URL>/api/webhooks/telegram/<secret>&secret_token=<secret>`).
+ثبت وبهوک تلگرام: در پنل ← «شروع سریع» یا «کانال‌ها» ← «اتصال تلگرام». ARST بعد از `getMe` یک secret تصادفی اختصاصی می‌سازد، مسیر `<BASE_URL>/api/webhooks/telegram/<account_id>` را با `setWebhook` ثبت و نتیجه را با `getWebhookInfo` بررسی می‌کند؛ ثبت دستی توصیه نمی‌شود.
 
 ## ۵) امنیت — چک‌لیست پیش از production
 

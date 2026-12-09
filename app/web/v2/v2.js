@@ -1,8 +1,7 @@
 /* ============================================================
    ARST · UI 2.0 — "Aurora Cockpit" runtime
    Vanilla JS, no build. Talks to the same /api (state at /api/v2/state)
-   endpoints as the classic UI, and runs on a local demo
-   dataset when no auth token exists.
+   endpoints as the classic UI and renders only authenticated live data.
    ============================================================ */
 'use strict';
 
@@ -14,7 +13,7 @@ const V2 = {
   accent: localStorage.getItem('arst2.accent') || 'indigo',
   token: localStorage.getItem('nexa.token') || null,
   user: null,
-  demo: true,
+  demo: false,
   mode: 'boot',
   route: (location.hash || '#cockpit').split('?')[0],
   unread: 0
@@ -145,8 +144,8 @@ const T = {
     hero_title: 'همه‌چیز در یک نگاه', hero_sub: 'وضعیت کانال‌ها، صف انتشار و گفتگوهای امروز — زنده و یکجا.',
     new_post: 'پست جدید', open_inbox: 'رفتن به اینباکس', reply_all: 'پاسخ‌های باقی‌مانده', quick: 'اقدام سریع',
     followers: 'دنبال‌کننده', reach: 'ریچ ۳۰ روز', engagement: 'نرخ تعامل', unread: 'پیام خوانده‌نشده',
-    reach_trend: 'روند ریچ و تعامل', channel_health: 'سلامت کانال‌ها', activity: 'جریان فعالیت', queue: 'صف انتشار', ai_insights: 'بینش هوش مصنوعی',
-    suggest_new_post: 'تا ساعت طلایی امشب یک پست منتشر کن', ai_sug1: 'بهترین بازه انتشار امروز: ۲۱:۰۰ تا ۲۲:۳۰', ai_sug2: '۳ گفتگوی بی‌پاسخ بیش از ۶ ساعت — پاسخ بده', ai_sug3: 'محتوای ویدیویی ۲.۴ برابر ریچ بیشتری داشته',
+    reach_trend: 'روند ریچ و تعامل', channel_health: 'سلامت کانال‌ها', activity: 'جریان فعالیت', queue: 'صف انتشار', ai_insights: 'اقدام‌های پیشنهادی',
+    suggest_new_post: 'ساخت محتوای جدید', ai_sug1: 'زمان انتشار را از داده‌های واقعی تحلیل انتخاب کنید', ai_sug2: 'پیام‌های خوانده‌نشده را بررسی کنید', ai_sug3: 'وضعیت اتصال کانال‌ها را بررسی کنید',
     go: 'برو', apply: 'اعمال', dismiss: 'بستن', loading: 'در حال بارگذاری…', no_data: 'داده‌ای نیست', today: 'امروز',
     search_ph: 'جستجوی گفتگو، پست، قانون…', search_all: 'جستجوی سریع', theme: 'تم', language: 'زبان', accent: 'رنگ برند', logout: 'خروج',
     all: 'همه', open: 'باز', pending: 'در انتظار', closed: 'بسته', subscribers: 'مشترکین', select_conv: 'یک گفتگو انتخاب کنید',
@@ -159,7 +158,7 @@ const T = {
     connect_new: 'اتصال کانال جدید', test: 'آزمون', disconnect: 'قطع', connected: 'متصل', disconnected: 'قطع', official: 'رسمی', bridge: 'بریج',
     invite: 'دعوت عضو', add_member: 'افزودن عضو', role: 'نقش', owner: 'مالک', admin: 'مدیر', member: 'عضو',
     appearance: 'ظاهر', a11y: 'دسترس‌پذیری', density: 'چیدمان فشرده', motion: 'انیمیشن', security: 'امنیت', change_pw: 'تغییر رمز', save: 'ذخیره', saved: 'ذخیره شد',
-    demo_title: 'حالت نمایشی', demo_body: 'این نسخه از UI 2.0 بدون ورود اجرا می‌شود و داده‌های نمونه نشان می‌دهد. برای دادهٔ واقعی، از پنل اصلی وارد شوید.', open_classic: 'پنل کلاسیک', sign_in: 'ورود با دادهٔ واقعی',
+    demo_title: 'وضعیت داده', demo_body: 'این نما فقط داده‌های واقعی همان فضای کاری و دیتابیس ARST را نشان می‌دهد.', open_classic: 'پنل اصلی', sign_in: 'ورود',
     mark_open: 'بازگشایی', mark_pending: 'در انتظار', mark_closed: 'بستن', view_contact: 'مشاهده مخاطب',
     week_days: 'ش ی د س چ پ ج', planner: 'برنامه‌ریز', today_view: 'نمای امروز', scheduled: 'زمان‌بندی', published: 'منتشرشده', draft: 'پیش‌نویس', failed: 'ناموفق',
     node_message: 'پیام ورودی', node_keyword: 'کلیدواژه', node_reply: 'پاسخ خودکار', node_ai: 'پاسخ هوش مصنوعی', node_tag: 'برچسب مشترک', node_assign: 'واگذاری به تیم', inactive: 'غیرفعال', active: 'فعال',
@@ -171,8 +170,8 @@ const T = {
     hero_title: 'Everything at a glance', hero_sub: 'Channel health, publishing queue and today’s conversations — live, in one place.',
     new_post: 'New post', open_inbox: 'Open inbox', reply_all: 'Pending replies', quick: 'Quick action',
     followers: 'Followers', reach: 'Reach · 30d', engagement: 'Engagement', unread: 'Unread messages',
-    reach_trend: 'Reach & engagement', channel_health: 'Channel health', activity: 'Activity stream', queue: 'Publishing queue', ai_insights: 'AI insights',
-    suggest_new_post: 'Ship one post inside tonight’s golden hour', ai_sug1: 'Best publishing window today: 21:00–22:30', ai_sug2: '3 conversations unanswered for 6h+ — reply now', ai_sug3: 'Video content is earning 2.4× more reach',
+    reach_trend: 'Reach & engagement', channel_health: 'Channel health', activity: 'Activity stream', queue: 'Publishing queue', ai_insights: 'Suggested actions',
+    suggest_new_post: 'Create new content', ai_sug1: 'Choose publish time from recorded analytics', ai_sug2: 'Review unread conversations', ai_sug3: 'Check channel connection status',
     go: 'Go', apply: 'Apply', dismiss: 'Dismiss', loading: 'Loading…', no_data: 'Nothing here yet', today: 'Today',
     search_ph: 'Search conversations, posts, rules…', search_all: 'Quick search', theme: 'Theme', language: 'Language', accent: 'Brand accent', logout: 'Log out',
     all: 'All', open: 'Open', pending: 'Pending', closed: 'Closed', subscribers: 'Subscribers', select_conv: 'Select a conversation',
@@ -185,7 +184,7 @@ const T = {
     connect_new: 'Connect new channel', test: 'Test', disconnect: 'Disconnect', connected: 'Connected', disconnected: 'Down', official: 'Official', bridge: 'Bridge',
     invite: 'Invite member', add_member: 'Add member', role: 'Role', owner: 'Owner', admin: 'Admin', member: 'Member',
     appearance: 'Appearance', a11y: 'Accessibility', density: 'Compact density', motion: 'Animations', security: 'Security', change_pw: 'Change password', save: 'Save', saved: 'Saved',
-    demo_title: 'Demo mode', demo_body: 'This UI 2.0 preview runs without sign-in on sample data. For live data, use the classic panel.', open_classic: 'Classic panel', sign_in: 'Sign in for live data',
+    demo_title: 'Data status', demo_body: 'This view displays only live records from the same ARST workspace and database.', open_classic: 'Main panel', sign_in: 'Sign in',
     mark_open: 'Reopen', mark_pending: 'Pending', mark_closed: 'Close', view_contact: 'View contact',
     week_days: 'Sat Sun Mon Tue Wed Thu Fri', planner: 'Planner', today_view: 'Today', scheduled: 'Scheduled', published: 'Published', draft: 'Draft', failed: 'Failed',
     node_message: 'Inbound message', node_keyword: 'Keyword match', node_reply: 'Auto reply', node_ai: 'AI answer', node_tag: 'Tag subscriber', node_assign: 'Assign to team', inactive: 'Inactive', active: 'Active',
@@ -309,7 +308,7 @@ function sheet(title, bodyHtml, footerHtml = '') {
 }
 
 /* ------------------------------------------------------------------ */
-/* API layer (with demo fallback)                                      */
+/* API layer (live workspace only)                                    */
 /* ------------------------------------------------------------------ */
 async function api(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
@@ -326,87 +325,38 @@ async function api(path, opts = {}) {
   return data;
 }
 
-/* Demo stores live in /api/v2/state when the server is reachable */
+/* The renderer consumes only records returned by the live API. */
 const demo = { accounts: [], convs: [], posts: [], rules: [], metrics: [], activity: [] };
-
-function seedDemo() {
-  const now = Date.now();
-  demo.accounts = [
-    { id: 1, platform: 'instagram', title: 'ARST Brand', handle: '@arst.brand', status: 'connected', followers: 48210, mode: 'official' },
-    { id: 2, platform: 'telegram', title: 'ARST Channel', handle: '@arst_channel', status: 'connected', followers: 21430, mode: 'official' },
-    { id: 3, platform: 'whatsapp', title: 'ARST Support', handle: '+98 912 ••••', status: 'connected', followers: 8420, mode: 'official' },
-    { id: 4, platform: 'discord', title: 'ARST Community', handle: '#general', status: 'pending', followers: 3260, mode: 'official' },
-    { id: 5, platform: 'bale', title: 'ARST Bale', handle: '@arst', status: 'error', followers: 1180, mode: 'bridge' }
-  ];
-  const names = [['سارا محمدی', 'sara.m', 'instagram', 'سلام، قیمت پکیج ماهانه چنده؟'], ['Reza Ahmadi', 'reza.dev', 'telegram', 'دموی محصول رو می‌تونم ببینم؟'], ['Nika Karimi', 'nika.k', 'whatsapp', 'سفارش من کی ارسال می‌شه؟'], ['Mohammad R.', 'm.rahimi', 'instagram', 'Where can I find the pricing table?'], ['Elena S.', 'elena.ux', 'discord', 'Can you add dark mode to the reports page?'], ['Ali Tabatabai', 'ali.t', 'telegram', '/start'], ['Fateme H.', 'fateme.h', 'bale', 'ممنون از پشتیبانی سریع 🙏'], ['Omid N.', 'omid.n', 'whatsapp', 'لینک فاکتور رو دوباره بفرستید']];
-  demo.convs = names.map(([name, username, platform, snip], i) => {
-    const acc = demo.accounts.find(a => a.platform === platform) || demo.accounts[0];
-    return {
-      id: i + 1, name, username, platform, account_id: acc.id, account_title: acc.title,
-      status: i % 3 === 0 ? 'open' : i % 3 === 1 ? 'pending' : 'open',
-      unread: i < 3 ? 2 - (i % 2) : 0,
-      tags: i === 0 ? ['subscriber', 'vip'] : i < 4 ? ['subscriber'] : [],
-      last: snip, at: new Date(now - (i * 37 + 4) * 60000).toISOString(),
-      messages: [
-        { dir: 'in', body: snip, at: new Date(now - (i * 37 + 8) * 60000).toISOString() },
-        ...(i % 2 === 0 ? [{ dir: 'out', body: V2.lang === 'fa' ? 'سلام! همین الان در خدمتم — جزئیات را برایتان می‌فرستم.' : 'Hey! Happy to help — sending the details right over.', at: new Date(now - (i * 37 + 6) * 60000).toISOString(), buttons: V2.lang === 'fa' ? ['مشاهده پکیج‌ها', 'صحبت با کارشناس'] : ['See plans', 'Talk to sales'] }] : []),
-        ...(i < 2 ? [{ dir: 'in', body: V2.lang === 'fa' ? 'عالی، منتظرم 🙏' : 'Great, waiting 🙏', at: new Date(now - (i * 37 + 3) * 60000).toISOString() }] : [])
-      ]
-    };
-  });
-  demo.posts = [
-    { id: 1, title: V2.lang === 'fa' ? 'انتشار نسخه ۲.۰ — کابین جدید' : 'v2.0 launch — the new cockpit', body: V2.lang === 'fa' ? 'نسخهٔ جدید ARST با کابین داده‌محور منتشر شد.' : 'The new ARST cockpit is live — glass, rails, and real-time insight.', status: 'published', at: new Date(now - 3 * 3600e3).toISOString(), platforms: ['instagram', 'telegram'], reach: 18400, engagement: 6.8 },
-    { id: 2, title: V2.lang === 'fa' ? 'تیزر ویدیویی اتوماسیون' : 'Automation teaser', body: '...', status: 'scheduled', at: new Date(now + 5 * 3600e3).toISOString(), platforms: ['instagram'], reach: 0, engagement: 0 },
-    { id: 3, title: V2.lang === 'fa' ? 'پشت صحنه تیم' : 'Team behind the scenes', body: '...', status: 'scheduled', at: new Date(now + 27 * 3600e3).toISOString(), platforms: ['instagram', 'whatsapp'], reach: 0, engagement: 0 },
-    { id: 4, title: V2.lang === 'fa' ? 'چک‌لیست تعامل' : 'Engagement checklist', body: '...', status: 'draft', at: new Date(now - 3600e3).toISOString(), platforms: [], reach: 0, engagement: 0 },
-    { id: 5, title: V2.lang === 'fa' ? 'گزارش هفتگی' : 'Weekly report', body: '...', status: 'failed', at: new Date(now - 26 * 3600e3).toISOString(), platforms: ['discord'], reach: 0, engagement: 0 }
-  ];
-  demo.rules = [
-    { id: 1, name: V2.lang === 'fa' ? 'قیمت و پکیج' : 'Pricing & plans', trigger: 'keyword', keywords: ['قیمت', 'price', 'تعرفه'], reply: V2.lang === 'fa' ? 'پکیج‌ها از ۱.۲ میلیون تومان شروع می‌شود. لینک را می‌فرستم.' : 'Plans start at $29/mo — sending the link.', active: true, hits: 342, ai: false },
-    { id: 2, name: V2.lang === 'fa' ? 'خوش‌آمدگویی' : 'Welcome', trigger: 'welcome', keywords: ['/start'], reply: V2.lang === 'fa' ? 'خوش آمدید 👋 چطور کمک کنیم؟' : 'Welcome 👋 how can we help?', active: true, hits: 1204, ai: false },
-    { id: 3, name: V2.lang === 'fa' ? 'پاسخ هوشمند' : 'AI fallback', trigger: 'keyword', keywords: [], reply: '', active: true, hits: 887, ai: true },
-    { id: 4, name: V2.lang === 'fa' ? 'لغو اشتراک' : 'Unsubscribe', trigger: 'keyword', keywords: ['/stop'], reply: V2.lang === 'fa' ? 'لغو شد.' : 'Unsubscribed.', active: false, hits: 61, ai: false }
-  ];
-  demo.metrics = Array.from({ length: 30 }, (_, i) => {
-    const base = 12000 + i * 320;
-    return { day: i, reach: Math.round(base + Math.sin(i / 3) * 2600 + (i % 7 === 5 ? 4800 : 0)), engagement: 820 + Math.round(Math.cos(i / 4) * 180) + i * 9, followers: 78000 + i * 210 };
-  });
-  demo.activity = [
-    { act: 'post.publish', detail: V2.lang === 'fa' ? 'پست «کابین جدید» در اینستاگرام منتشر شد' : 'Post "new cockpit" published to Instagram', level: 'ok', at: new Date(now - 3 * 3600e3).toISOString() },
-    { act: 'automation.hit', detail: V2.lang === 'fa' ? 'قانون «قیمت و پکیج» ۱۴ بار اجرا شد' : 'Rule "Pricing" fired 14 times', level: 'info', at: new Date(now - 5 * 3600e3).toISOString() },
-    { act: 'channel.test', detail: V2.lang === 'fa' ? 'کانال بله خطا داد — توکن بریج منقضی شده' : 'Bale channel failed — bridge token expired', level: 'bad', at: new Date(now - 7 * 3600e3).toISOString() },
-    { act: 'inbox.reply', detail: V2.lang === 'fa' ? 'پاسخ به سارا محمدی ارسال شد' : 'Reply sent to Sara Mohammadi', level: 'ok', at: new Date(now - 9 * 3600e3).toISOString() },
-    { act: 'team.invite', detail: V2.lang === 'fa' ? 'دعوت‌نامه برای مینا ارسال شد' : 'Invite sent to Mina', level: 'info', at: new Date(now - 26 * 3600e3).toISOString() }
-  ];
-}
+let teamMembers = [];
 
 async function loadState() {
   // Try the shared live state first (same DB as the classic panel)
   try {
     const st = await fetch('/api/v2/state', { headers: V2.token ? { Authorization: `Bearer ${V2.token}` } : {} });
     if (st.status === 401) {
-      // Stale token: drop it and fall back to demo instead of silently showing fake data
       localStorage.removeItem('nexa.token');
       V2.token = null;
+      window.location.replace('/classic');
+      return;
     }
     if (st.ok) {
       const data = await st.json();
       V2.mode = 'live';
-      V2.demo = !!(data.demo || !V2.token);
-      V2.user = data.user || { name: V2.lang === 'fa' ? 'امیررضا صالحی' : 'Amirreza Salehi', email: 'amirrza2000@yahoo.com', role: 'owner' };
-      if (data.accounts) demo.accounts = data.accounts;
-      if (data.conversations) demo.convs = data.conversations;
-      if (data.posts) demo.posts = data.posts;
-      if (data.rules) demo.rules = data.rules;
-      if (data.metrics) demo.metrics = data.metrics;
-      if (data.activity) demo.activity = data.activity;
+      V2.demo = false;
+      V2.user = data.user || { name: '', email: '', role: 'member' };
+      demo.accounts = data.accounts || [];
+      demo.convs = data.conversations || [];
+      demo.posts = data.posts || [];
+      demo.rules = data.rules || [];
+      demo.metrics = data.metrics || [];
+      demo.activity = data.activity || [];
+      teamMembers = data.team || [];
       return;
     }
-  } catch { /* server endpoint missing → local demo */ }
-  V2.mode = 'demo';
-  V2.demo = true;
-  V2.user = { name: V2.lang === 'fa' ? 'امیررضا صالحی' : 'Amirreza Salehi', email: 'amirrza2000@yahoo.com', role: 'owner' };
-  seedDemo();
+  } catch { /* Render honest empty states when the live API is unavailable. */ }
+  V2.mode = 'offline';
+  V2.demo = false;
+  V2.user = { name: '', email: '', role: 'member' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -417,17 +367,38 @@ function kpis() {
   const reach = demo.metrics.reduce((a, x) => a + (x.reach || 0), 0);
   const eng = demo.metrics.reduce((a, x) => a + (x.engagement || 0), 0);
   const unread = demo.convs.reduce((a, c) => a + (c.unread || 0), 0);
+  const split = Math.floor(demo.metrics.length / 2);
+  const previous = demo.metrics.slice(0, split);
+  const current = demo.metrics.slice(split);
+  const sum = (rows, key) => rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+  const change = (now, before) => before > 0 ? ((now - before) / before) * 100 : null;
+  const reachChange = change(sum(current, 'reach'), sum(previous, 'reach'));
+  const currentReach = sum(current, 'reach');
+  const previousReach = sum(previous, 'reach');
+  const currentEng = currentReach ? (sum(current, 'engagement') / currentReach) * 100 : 0;
+  const previousEng = previousReach ? (sum(previous, 'engagement') / previousReach) * 100 : 0;
+  const engagementChange = previousEng ? change(currentEng, previousEng) : null;
+  const followerSeries = demo.metrics.slice(-14).map(m => m.followers);
+  const followerChange = followerSeries.length > 1 ? change(followerSeries[followerSeries.length - 1], followerSeries[0]) : null;
   return [
-    { key: 'followers', label: t('followers'), value: followers, format: compact, d: 4.8, tone: 'var(--acc-1)', spark: demo.metrics.slice(-14).map(m => m.followers), icon: 'user' },
-    { key: 'reach', label: t('reach'), value: reach, format: compact, d: 12.4, tone: 'var(--acc-2)', spark: demo.metrics.slice(-14).map(m => m.reach), icon: 'eye' },
-    { key: 'engagement', label: t('engagement'), value: reach ? (eng / reach) * 100 : 0, format: v => pct(v), d: 1.7, tone: 'var(--acc-3)', spark: demo.metrics.slice(-14).map(m => m.engagement), icon: 'bolt' },
-    { key: 'unread', label: t('unread'), value: unread, format: nf, d: -8.2, tone: 'var(--warn)', spark: demo.metrics.slice(-14).map((m, i) => 12 + (i % 5) * 3), icon: 'inbox' }
+    { key: 'followers', label: t('followers'), value: followers, format: compact, d: followerChange, tone: 'var(--acc-1)', spark: followerSeries, icon: 'user' },
+    { key: 'reach', label: t('reach'), value: reach, format: compact, d: reachChange, tone: 'var(--acc-2)', spark: demo.metrics.slice(-14).map(m => m.reach), icon: 'eye' },
+    { key: 'engagement', label: t('engagement'), value: reach ? (eng / reach) * 100 : 0, format: v => pct(v), d: engagementChange, tone: 'var(--acc-3)', spark: demo.metrics.slice(-14).map(m => m.engagement), icon: 'bolt' },
+    { key: 'unread', label: t('unread'), value: unread, format: nf, d: null, tone: 'var(--warn)', spark: [], icon: 'inbox' }
   ];
 }
-function healthScore(a) {
-  if (a.status === 'connected') return 96 - (a.platform === 'discord' ? 6 : 0);
-  if (a.status === 'pending') return 62;
-  return 24;
+function liveInsights() {
+  const fa = V2.lang === 'fa';
+  const unread = demo.convs.reduce((total, conv) => total + (conv.unread || 0), 0);
+  const scheduled = demo.posts.filter(post => post.status === 'scheduled').length;
+  const unhealthy = demo.accounts.filter(account => account.status !== 'connected').length;
+  const insights = [];
+  if (!demo.accounts.length) insights.push(fa ? 'هنوز کانالی متصل نیست؛ اتصال مرحله‌ای تلگرام بهترین نقطهٔ شروع است.' : 'No channel is connected yet; guided Telegram setup is the best place to start.');
+  else if (unhealthy) insights.push(fa ? `${nf(unhealthy)} اتصال نیازمند بررسی است.` : `${nf(unhealthy)} connection(s) need attention.`);
+  else insights.push(fa ? 'همهٔ اتصال‌های ثبت‌شده در وضعیت آماده هستند.' : 'All registered connections are ready.');
+  insights.push(unread ? (fa ? `${nf(unread)} پیام خوانده‌نشده منتظر پاسخ است.` : `${nf(unread)} unread message(s) are waiting for a reply.`) : (fa ? 'هیچ پیام خوانده‌نشده‌ای باقی نمانده است.' : 'There are no unread messages.'));
+  insights.push(scheduled ? (fa ? `${nf(scheduled)} محتوا در صف انتشار زمان‌بندی‌شده است.` : `${nf(scheduled)} item(s) are in the scheduled publishing queue.`) : (fa ? 'صف انتشار زمان‌بندی‌شده خالی است.' : 'The scheduled publishing queue is empty.'));
+  return insights;
 }
 function greeting() {
   const h = new Date().getHours();
@@ -661,20 +632,19 @@ VIEWS.cockpit = {
         <div class="grid" style="gap:14px">
           <section class="card">
             <div class="card-hd"><h3>${ic('channels', 16)} ${esc(t('channel_health'))}</h3><a class="link" href="#channels">${esc(t('channels'))} →</a></div>
-            ${demo.accounts.map(a => {
-              const m = platMeta(a.platform), score = healthScore(a);
+            ${demo.accounts.map(account => {
+              const meta = platMeta(account.platform);
               return `<div class="health-row">
-                <span class="health-name" style="color:${m.c}">${ic(m.icon, 14)} <span style="color:var(--txt-2)">${esc(m.label)}</span></span>
-                <div class="health-track"><div class="health-fill" style="width:${score}%;--c:${score > 80 ? 'var(--ok)' : score > 50 ? 'var(--warn)' : 'var(--bad)'}"></div></div>
-                <span class="health-val">${score}%</span>
+                <span class="health-name" style="color:${meta.c}">${ic(meta.icon, 14)} <span style="color:var(--txt-2)">${esc(account.title || meta.label)}</span></span>
+                <span style="margin-inline-start:auto">${statusPill(account.status)}</span>
               </div>`;
-            }).join('')}
+            }).join('') || `<div class="empty">${esc(t('no_data'))}</div>`}
           </section>
 
           <section class="card ai-card">
             <div class="card-hd"><h3>${ic('spark', 16)} ${esc(t('ai_insights'))}</h3><span class="pill info">${esc(t('live'))}</span></div>
-            ${[t('ai_sug1'), t('ai_sug2'), t('ai_sug3')].map((s, i) => `
-              <div class="ai-row"><span class="ai-bullet">${ic(i === 1 ? 'inbox' : i === 2 ? 'layers' : 'clock', 12)}</span><p>${esc(s)}</p></div>`).join('')}
+            ${liveInsights().map((s, i) => `
+              <div class="ai-row"><span class="ai-bullet">${ic(i === 1 ? 'inbox' : i === 2 ? 'calendar' : 'channels', 12)}</span><p>${esc(s)}</p></div>`).join('')}
             <div style="display:flex;gap:6px;margin-top:10px"><button class="mini-btn" data-act="ai-post">${ic('spark', 13)} ${esc(t('suggest_new_post'))}</button></div>
           </section>
 
@@ -765,7 +735,6 @@ VIEWS.inbox = {
       </div>
       <div class="suggest" id="suggest">
         ${quickSnippets().slice(0, 4).map(r => `<button class="sug" data-snippets="${r.id}">${ic('bolt', 11)} ${esc(r.name)}</button>`).join('')}
-        <button class="sug" data-snippets="ai">${ic('spark', 11)} ${V2.lang === 'fa' ? 'پیش‌نویس با AI' : 'AI draft'}</button>
       </div>
       <div class="composer-bar">
         <textarea id="reply-box" rows="1" placeholder="${esc(t('composer_ph'))}"></textarea>
@@ -823,56 +792,74 @@ function convRow(c) {
     ${c.unread ? `<span class="unread-dot">${nf(c.unread)}</span>` : ''}
   </button>`;
 }
-function openConv(id) {
+async function openConv(id) {
   inbox.active = id;
-  const c = demo.convs.find(x => x.id === id);
-  if (c) c.unread = 0;
-  if (V2.token) api(`/inbox/conversations/${id}`).catch(() => {});
+  const conversation = demo.convs.find(item => item.id === id);
+  if (conversation) conversation.unread = 0;
+  try {
+    const data = await api(`/inbox/conversations/${id}`);
+    if (conversation) {
+      conversation.status = data.status || conversation.status;
+      conversation.tags = data.contact?.tags || conversation.tags;
+      conversation.messages = (data.messages || []).map(message => ({
+        dir: message.direction === 'out' ? 'out' : 'in',
+        body: message.body || '',
+        at: message.created_at,
+        buttons: (message.meta?.buttons || []).flat().map(button => button?.text).filter(Boolean),
+      }));
+    }
+  } catch (error) { toast(error.message, 'bad'); }
   renderRoute();
 }
-function setConvStatus(s) {
-  const c = demo.convs.find(x => x.id === inbox.active);
-  if (c) c.status = s;
-  if (V2.token) api(`/inbox/conversations/${inbox.active}/status`, { method: 'POST', body: { status: s } }).catch(() => {});
-  toast(`${t('status')}: ${s}`);
-  renderRoute();
+async function setConvStatus(status) {
+  const conversation = demo.convs.find(item => item.id === inbox.active);
+  if (!conversation) return;
+  try {
+    await api(`/inbox/conversations/${inbox.active}/status`, { method: 'POST', body: { status } });
+    conversation.status = status;
+    toast(`${t('status')}: ${status}`);
+    renderRoute();
+  } catch (error) { toast(error.message, 'bad'); }
 }
 function fillSnippet(id) {
   const box = $('#reply-box');
   if (!box) return;
-  if (id === 'ai') {
-    box.value = V2.lang === 'fa'
-      ? 'سلام 👋 ممنون از پیامتون. برای اینکه دقیق راهنمایی‌تون کنم، می‌خواید چند دقیقه صحبت کنیم؟'
-      : 'Hey 👋 thanks for reaching out. Want to hop on a quick call so I can point you to the right plan?';
-  } else {
-    const r = demo.rules.find(x => String(x.id) === String(id));
-    if (r) box.value = r.reply;
-  }
+  const rule = demo.rules.find(item => String(item.id) === String(id));
+  if (rule) box.value = rule.reply;
   box.focus();
 }
-function sendReply() {
+async function sendReply() {
   const box = $('#reply-box');
   const body = (box?.value || '').trim();
   if (!body) return;
-  const c = demo.convs.find(x => x.id === inbox.active);
-  if (!c) return;
-  c.messages.push({ dir: 'out', body, at: new Date().toISOString() });
-  c.last = body.slice(0, 60);
-  c.at = new Date().toISOString();
-  if (V2.token) api(`/inbox/conversations/${c.id}/reply`, { method: 'POST', body: { body } }).catch(() => toast(t('demo_body'), 'warn'));
-  box.value = '';
-  toast(t('send') + ' ✓');
-  renderRoute();
+  const conversation = demo.convs.find(item => item.id === inbox.active);
+  if (!conversation) return;
+  const sendButton = $('#send-btn');
+  if (sendButton) sendButton.disabled = true;
+  try {
+    const result = await api(`/inbox/conversations/${conversation.id}/reply`, { method: 'POST', body: { body } });
+    box.value = '';
+    await loadState();
+    inbox.active = conversation.id;
+    toast(result.ok ? `${t('send')} ✓` : (result.detail || t('needs_attention')), result.ok ? 'ok' : 'warn');
+    renderRoute();
+  } catch (error) {
+    toast(error.message, 'bad');
+    if (sendButton) sendButton.disabled = false;
+  }
 }
+
 
 /* ---------- Studio ---------- */
 const studio = { title: '', body: '', mode: 'now', targets: new Set(), media: 0, schedule: '' };
 VIEWS.studio = {
   render() {
     const len = studio.body.length;
-    const limits = { instagram: 2200, telegram: 4096, whatsapp: 1024 };
-    const score = Math.min(100, Math.round(len / 12) + (studio.media ? 18 : 0) + (studio.title ? 10 : 0) + (studio.targets.size * 6));
-    const grade = score > 80 ? { c: 'var(--ok)', l: V2.lang === 'fa' ? 'عالی' : 'Excellent' } : score > 50 ? { c: 'var(--warn)', l: V2.lang === 'fa' ? 'قابل قبول' : 'Good' } : { c: 'var(--bad)', l: V2.lang === 'fa' ? 'نیاز به کار' : 'Needs work' };
+    const checks = [
+      { ok: Boolean(studio.body.trim()), fa: 'متن محتوا وارد شده', en: 'Post body is present' },
+      { ok: studio.targets.size > 0, fa: 'حداقل یک کانال انتخاب شده', en: 'At least one channel is selected' },
+      { ok: studio.mode !== 'later' || Boolean(studio.schedule), fa: 'زمان انتشار مشخص شده', en: 'Publishing time is set' },
+    ];
     return `
       <div class="hero">
         <div><h1>${esc(t('studio'))} <em>·</em> ${esc(t('composer_ph').split('…')[0])}</h1><p>${esc(dateLabel())}</p></div>
@@ -899,7 +886,7 @@ VIEWS.studio = {
               </div>
             </div>
             ${studio.mode === 'later' ? `<div class="field"><label>${esc(t('schedule'))}</label><input class="input" type="datetime-local" id="st-when" value="${esc(studio.schedule)}"></div>` : ''}
-            <div class="dropzone" id="drop">${ic('image', 20)} &nbsp; ${esc(t('add_media'))}</div>
+            <div class="dropzone" id="drop">${ic('image', 20)} &nbsp; ${V2.lang === 'fa' ? 'افزودن رسانه در پنل اصلی' : 'Add media in the main panel'}</div>
             <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
               <button class="btn" id="st-ai">${ic('spark', 14)} ${esc(t('ai_write'))}</button>
               <button class="btn ghost" id="st-clear">${ic('x', 14)} ${esc(t('dismiss'))}</button>
@@ -907,22 +894,20 @@ VIEWS.studio = {
           </section>
 
           <section class="card ai-panel">
-            <div class="card-hd"><h3>${ic('spark', 16)} ${esc(t('quality'))}</h3><span class="pill" style="color:${grade.c};border-color:${grade.c}">${esc(grade.l)} · ${score}</span></div>
-            <div class="health-track" style="height:8px"><div class="health-fill" style="width:${score}%;--c:${grade.c}"></div></div>
-            <div class="ai-row" style="margin-top:8px"><span class="ai-bullet">${ic('clock', 12)}</span><p>${esc(t('ai_sug1'))}</p></div>
-            <div class="ai-row"><span class="ai-bullet">${ic('layers', 12)}</span><p>${V2.lang === 'fa' ? 'افزودن یک ویدیوی ۱۵ ثانیه‌ای تعامل را تا ۳۴٪ بالا می‌برد.' : 'Adding a 15s video typically lifts engagement by ~34%.'}</p></div>
-            <div class="ai-row"><span class="ai-bullet">${ic('tag', 12)}</span><p>${V2.lang === 'fa' ? 'پیشنهاد هشتگ: #arst #socialops #automation' : 'Suggested tags: #arst #socialops #automation'}</p></div>
+            <div class="card-hd"><h3>${ic('check', 16)} ${V2.lang === 'fa' ? 'بررسی پیش از انتشار' : 'Pre-publish checks'}</h3></div>
+            ${checks.map((check, index) => `<div class="ai-row"><span class="ai-bullet" data-st-check="${index}" style="color:${check.ok ? 'var(--ok)' : 'var(--txt-3)'}">${ic(check.ok ? 'check' : 'clock', 12)}</span><p>${esc(V2.lang === 'fa' ? check.fa : check.en)}</p></div>`).join('')}
+            <div class="ai-row"><span class="ai-bullet">${ic('layers', 12)}</span><p>${V2.lang === 'fa' ? 'محدودیت رسانهٔ کانال‌های انتخاب‌شده را پیش از انتشار در پنل اصلی بررسی کنید.' : 'Review media constraints for selected channels in the main panel before publishing.'}</p></div>
           </section>
         </div>
 
         <div class="grid" style="gap:14px">
           <div class="preview-shell">
-            <div class="preview-top"><span class="dots"><i></i><i></i><i></i></span><span class="url">${esc((demo.accounts.find(a => studio.targets.has(a.id))?.handle) || '@arst.brand')}</span>${ic('refresh', 13)}</div>
+            <div class="preview-top"><span class="dots"><i></i><i></i><i></i></span><span class="url">${esc((demo.accounts.find(a => studio.targets.has(a.id))?.handle) || '—')}</span>${ic('refresh', 13)}</div>
             <div class="preview-body">
               <div class="pv-head">${avatar(V2.user?.name || 'A', 36)}<div><b>${esc((V2.user?.name || 'ARST Brand'))}</b><span>${esc(Array.from(studio.targets).map(id => platMeta(demo.accounts.find(a => a.id === id)?.platform).label).filter(Boolean).join(' · ') || (V2.lang === 'fa' ? 'کانالی انتخاب نشده' : 'no channel selected'))}</span></div></div>
               <div class="pv-text" id="pv-text">${esc(studio.body) || `<span class="faint">${esc(studio.title || t('body_ph'))}</span>`}</div>
               <div class="pv-media">${studio.media ? `${ic('image', 26)} ${studio.media} media` : ic('image', 26)}</div>
-              <div class="pv-foot"><span>♡ ${nf(Math.round(len * 1.7))}</span><span>💬 ${nf(Math.round(len * .4))}</span><span>↗ ${nf(Math.round(len * .9))}</span></div>
+              <div class="pv-foot"><span>♡ —</span><span>💬 —</span><span>↗ —</span></div>
             </div>
           </div>
           <section class="card">
@@ -934,10 +919,19 @@ VIEWS.studio = {
   },
   wire() {
     const title = $('#st-title'), body = $('#st-body');
+    const updateChecks = () => {
+      const states = [Boolean(studio.body.trim()), studio.targets.size > 0, studio.mode !== 'later' || Boolean(studio.schedule)];
+      $$('[data-st-check]').forEach(element => {
+        const ok = states[Number(element.dataset.stCheck)];
+        element.style.color = ok ? 'var(--ok)' : 'var(--txt-3)';
+        element.innerHTML = ic(ok ? 'check' : 'clock', 12);
+      });
+    };
     const sync = () => {
       studio.title = title.value; studio.body = body.value;
       const pv = $('#pv-text'); if (pv) pv.innerHTML = esc(studio.body) || `<span class="faint">${esc(studio.title || t('body_ph'))}</span>`;
       const cc = $('.charcount'); if (cc) { cc.textContent = `${nf(studio.body.length)} / 2,200 ${t('chars')}`; cc.classList.toggle('over', studio.body.length > 2200); }
+      updateChecks();
     };
     title.oninput = sync; body.oninput = sync;
     $$('[data-mode]').forEach(b => b.onclick = () => { studio.mode = b.dataset.mode; renderRoute(); });
@@ -945,24 +939,47 @@ VIEWS.studio = {
       const id = Number(b.dataset.target);
       studio.targets.has(id) ? studio.targets.delete(id) : studio.targets.add(id);
       b.classList.toggle('on');
+      updateChecks();
     });
-    const when = $('#st-when'); if (when) when.onchange = () => studio.schedule = when.value;
-    $('#drop').onclick = () => { studio.media = (studio.media || 0) + 1; toast(V2.lang === 'fa' ? 'رسانه اضافه شد (نمایشی)' : 'Media attached (demo)'); renderRoute(); };
-    $('#st-ai').onclick = () => {
-      body.value = V2.lang === 'fa'
-        ? '🚀 نسخهٔ ۲.۰ ARST آمد.\n\nکابین جدید، اینباکس یکپارچه و اتوماسیون بصری — همه در یک پنل.\n\n#arst #socialops'
-        : '🚀 ARST v2.0 is here.\n\nThe new cockpit, unified inbox and visual automations — one panel for everything.\n\n#arst #socialops';
-      sync(); toast(t('saved'));
+    const when = $('#st-when'); if (when) when.onchange = () => { studio.schedule = when.value; updateChecks(); };
+    $('#drop').onclick = () => { window.location.href = '/classic#studio'; };
+    $('#st-ai').onclick = async () => {
+      const topic = (title.value || body.value).trim();
+      if (!topic) return toast(V2.lang === 'fa' ? 'ابتدا موضوع محتوا را بنویسید.' : 'Enter a content topic first.', 'warn');
+      try {
+        const generated = await api('/studio/generate', { method: 'POST', body: { topic, tone: 'professional' } });
+        body.value = generated.body || ''; sync(); toast(t('saved'));
+      } catch (error) { toast(error.message, 'bad'); }
     };
     $('#st-clear').onclick = () => { studio.title = ''; studio.body = ''; renderRoute(); };
-    $$('[data-st]').forEach(b => b.onclick = () => {
-      const st = b.dataset.st;
-      const post = { id: Date.now(), title: studio.title || (V2.lang === 'fa' ? '(بدون عنوان)' : '(untitled)'), body: studio.body, status: st === 'draft' ? 'draft' : studio.mode === 'later' ? 'scheduled' : 'published', at: studio.mode === 'later' && studio.schedule ? new Date(studio.schedule).toISOString() : new Date().toISOString(), platforms: Array.from(studio.targets).map(id => demo.accounts.find(a => a.id === id)?.platform).filter(Boolean), reach: 0, engagement: 0 };
-      demo.posts.unshift(post);
-      if (V2.token && st !== 'draft') api('/posts', { method: 'POST', body: { title: post.title, body: post.body, targets: post.platforms.map(p => ({ platform: p })), scheduled_at: post.status === 'scheduled' ? post.at : null } }).catch(() => {});
-      toast(st === 'draft' ? t('draft_saved') : post.status === 'scheduled' ? t('scheduled') : t('published'));
-      studio.title = ''; studio.body = ''; studio.media = 0;
-      renderRoute();
+    $$('[data-st]').forEach(button => button.onclick = async () => {
+      sync();
+      const action = button.dataset.st;
+      const targetIds = Array.from(studio.targets);
+      if (!studio.body.trim()) return toast(V2.lang === 'fa' ? 'متن محتوا خالی است.' : 'Post body is required.', 'warn');
+      if (action !== 'draft' && !targetIds.length) return toast(V2.lang === 'fa' ? 'حداقل یک کانال مقصد انتخاب کنید.' : 'Select at least one target channel.', 'warn');
+      if (studio.mode === 'later' && !studio.schedule) return toast(V2.lang === 'fa' ? 'زمان انتشار را مشخص کنید.' : 'Choose a publishing time.', 'warn');
+      const targets = targetIds.map(id => {
+        const account = demo.accounts.find(item => item.id === id);
+        return { account_id: id, platform: account?.platform || '' };
+      });
+      button.disabled = true;
+      try {
+        const created = await api('/posts', { method: 'POST', body: {
+          title: studio.title || (V2.lang === 'fa' ? 'بدون عنوان' : 'Untitled'),
+          body: studio.body,
+          targets,
+          media: [],
+          scheduled_at: action !== 'draft' && studio.mode === 'later' ? new Date(studio.schedule).toISOString() : null,
+        } });
+        if (action === 'publish' && studio.mode === 'now') {
+          const published = await api(`/posts/${created.id}/publish`, { method: 'POST' });
+          if (!published.ok) toast(V2.lang === 'fa' ? 'محتوا ذخیره شد اما تحویل به کانال ناموفق بود.' : 'Post saved, but channel delivery failed.', 'warn');
+          else toast(t('published'));
+        } else toast(action === 'draft' ? t('draft_saved') : t('scheduled'));
+        studio.title = ''; studio.body = ''; studio.media = 0; studio.targets.clear(); studio.schedule = '';
+        await loadState(); renderRoute();
+      } catch (error) { toast(error.message, 'bad'); button.disabled = false; }
     });
   }
 };
@@ -1082,9 +1099,9 @@ VIEWS.flows = {
             <div style="display:flex;gap:6px;margin-top:12px"><button class="btn sm primary" style="flex:1" id="rule-save">${esc(t('save'))}</button><button class="btn sm danger" id="rule-del">${ic('trash', 13)}</button></div>
           </section>
           <section class="card" style="margin-top:14px">
-            <div class="card-hd"><h3>${ic('chart', 16)} ${V2.lang === 'fa' ? 'عملکرد' : 'Performance'}</h3></div>
-            ${bars([12, 20, 14, 26, 30, 24, 34], { h: 90, labels: (V2.lang === 'fa' ? ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'] : ['S', 'S', 'M', 'T', 'W', 'T', 'F']) })}
-            <div class="kv" style="margin-top:8px"><span>${V2.lang === 'fa' ? 'اجرا امروز' : 'Runs today'}</span><b>${nf(rule?.hits || 0)}</b></div>
+            <div class="card-hd"><h3>${ic('chart', 16)} ${V2.lang === 'fa' ? 'عملکرد ثبت‌شده' : 'Recorded performance'}</h3></div>
+            <div class="empty" style="min-height:70px">${V2.lang === 'fa' ? 'ARST فقط شمارندهٔ واقعی اجرای این قانون را نمایش می‌دهد.' : 'ARST shows only the recorded run count for this rule.'}</div>
+            <div class="kv" style="margin-top:8px"><span>${esc(t('hits'))}</span><b>${nf(rule?.hits || 0)}</b></div>
           </section>
         </aside>
       </div>`;
@@ -1092,18 +1109,26 @@ VIEWS.flows = {
   wire() {
     $$('[data-rule]').forEach(b => b.onclick = () => { flowState.selected = Number(b.dataset.rule); renderRoute(); });
     const newBtn = $('#new-rule-btn'); if (newBtn) newBtn.onclick = openRuleSheet;
-    const sw = $('#rule-switch'); if (sw) sw.onclick = () => { const r = demo.rules.find(r => r.id === flowState.selected); r.active = !r.active; sw.classList.toggle('on', r.active); toast(r.active ? t('active') : t('inactive')); };
-    const ai = $('#rule-ai'); if (ai) ai.onclick = () => { const r = demo.rules.find(r => r.id === flowState.selected); r.ai = !r.ai; ai.classList.toggle('on', r.ai); };
-    const save = $('#rule-save'); if (save) save.onclick = () => {
+    const sw = $('#rule-switch'); if (sw) sw.onclick = () => { const r = demo.rules.find(r => r.id === flowState.selected); if (!r) return; r.active = !r.active; sw.classList.toggle('on', r.active); };
+    const ai = $('#rule-ai'); if (ai) ai.onclick = () => { const r = demo.rules.find(r => r.id === flowState.selected); if (!r) return; r.ai = !r.ai; ai.classList.toggle('on', r.ai); };
+    const save = $('#rule-save'); if (save) save.onclick = async () => {
       const r = demo.rules.find(r => r.id === flowState.selected);
       if (!r) return;
-      r.name = $('#rule-name').value; r.trigger = $('#rule-trigger').value;
-      r.keywords = $('#rule-kw').value.split(',').map(s => s.trim()).filter(Boolean);
-      r.reply = $('#rule-reply').value;
-      if (V2.token) api('/automations', { method: 'POST', body: { name: r.name, trigger_type: r.trigger, keywords: r.keywords, reply: r.reply, active: r.active, ai_enabled: r.ai } }).catch(() => {});
-      toast(t('saved')); renderRoute();
+      const payload = {
+        name: $('#rule-name').value.trim(), trigger_type: $('#rule-trigger').value,
+        keywords: $('#rule-kw').value.split(',').map(s => s.trim()).filter(Boolean),
+        reply: $('#rule-reply').value, active: r.active, ai_enabled: r.ai,
+      };
+      if (!payload.name) return toast(V2.lang === 'fa' ? 'نام قانون الزامی است.' : 'Rule name is required.', 'warn');
+      try { await api(`/automations/${r.id}`, { method: 'PUT', body: payload }); await loadState(); toast(t('saved')); renderRoute(); }
+      catch (error) { toast(error.message, 'bad'); }
     };
-    const del = $('#rule-del'); if (del) del.onclick = () => { demo.rules = demo.rules.filter(r => r.id !== flowState.selected); flowState.selected = demo.rules[0]?.id || null; toast(t('trash')); renderRoute(); };
+    const del = $('#rule-del'); if (del) del.onclick = async () => {
+      const id = flowState.selected;
+      if (!id || !window.confirm(V2.lang === 'fa' ? 'این قانون حذف شود؟' : 'Delete this rule?')) return;
+      try { await api(`/automations/${id}`, { method: 'DELETE' }); await loadState(); flowState.selected = demo.rules[0]?.id || null; toast(t('trash')); renderRoute(); }
+      catch (error) { toast(error.message, 'bad'); }
+    };
     const fa = $('#flow-add'); if (fa) fa.onclick = openRuleSheet;
   }
 };
@@ -1114,11 +1139,18 @@ function openRuleSheet() {
     <div class="field"><label>${V2.lang === 'fa' ? 'کلیدواژه‌ها (با کاما)' : 'Keywords (comma)'}</label><input class="input" id="nr-kw" placeholder="price, قیمت, تعرفه"></div>
     <div class="field"><label>${V2.lang === 'fa' ? 'متن پاسخ' : 'Reply'}</label><textarea class="input" id="nr-reply" rows="3"></textarea></div>
   `, `<button class="btn ghost" data-close>${esc(t('dismiss'))}</button><button class="btn primary" id="nr-save">${esc(t('save'))}</button>`);
-  el.querySelector('#nr-save').onclick = () => {
-    const rule = { id: Date.now(), name: el.querySelector('#nr-name').value || 'New rule', trigger: el.querySelector('#nr-trigger').value, keywords: el.querySelector('#nr-kw').value.split(',').map(s => s.trim()).filter(Boolean), reply: el.querySelector('#nr-reply').value, active: true, hits: 0, ai: false };
-    demo.rules.unshift(rule); flowState.selected = rule.id;
-    if (V2.token) api('/automations', { method: 'POST', body: { name: rule.name, trigger_type: rule.trigger, keywords: rule.keywords, reply: rule.reply } }).catch(() => {});
-    el.remove(); toast(t('saved')); renderRoute();
+  el.querySelector('#nr-save').onclick = async () => {
+    const payload = {
+      name: el.querySelector('#nr-name').value.trim(),
+      trigger_type: el.querySelector('#nr-trigger').value,
+      keywords: el.querySelector('#nr-kw').value.split(',').map(s => s.trim()).filter(Boolean),
+      reply: el.querySelector('#nr-reply').value,
+    };
+    if (!payload.name) return toast(V2.lang === 'fa' ? 'نام قانون الزامی است.' : 'Rule name is required.', 'warn');
+    try {
+      const created = await api('/automations', { method: 'POST', body: payload });
+      await loadState(); flowState.selected = created.id; el.remove(); toast(t('saved')); renderRoute();
+    } catch (error) { toast(error.message, 'bad'); }
   };
 }
 
@@ -1127,71 +1159,85 @@ const analyticsState = { range: 30 };
 VIEWS.analytics = {
   render() {
     const metrics = demo.metrics.slice(-analyticsState.range);
-    const byPlatform = demo.accounts.map(a => ({ label: platMeta(a.platform).label, value: Math.round((a.followers || 0) * (1.2 + (a.platform === 'instagram' ? .8 : 0))), color: platMeta(a.platform).c }));
-    const funnel = [
-      { l: V2.lang === 'fa' ? 'نمایش' : 'Impressions', v: 412000 },
-      { l: V2.lang === 'fa' ? 'ریچ' : 'Reach', v: 286000 },
-      { l: V2.lang === 'fa' ? 'تعامل' : 'Engagement', v: 32400 },
-      { l: V2.lang === 'fa' ? 'کلیک' : 'Clicks', v: 9800 },
-      { l: V2.lang === 'fa' ? 'تبدیل' : 'Conversions', v: 1240 }
-    ];
-    const maxF = funnel[0].v;
+    const sum = (rows, key) => rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+    const split = Math.floor(metrics.length / 2);
+    const previous = metrics.slice(0, split);
+    const current = metrics.slice(split);
+    const change = (now, before) => before > 0 ? ((now - before) / before) * 100 : null;
+    const reach = sum(metrics, 'reach');
+    const engagement = sum(metrics, 'engagement');
+    const prevReach = sum(previous, 'reach');
+    const currentReach = sum(current, 'reach');
+    const prevEngagementRate = prevReach ? (sum(previous, 'engagement') / prevReach) * 100 : 0;
+    const currentEngagementRate = currentReach ? (sum(current, 'engagement') / currentReach) * 100 : 0;
+    const followers = metrics[metrics.length - 1]?.followers || demo.accounts.reduce((total, account) => total + (account.followers || 0), 0);
+    const followerBefore = metrics[0]?.followers || 0;
+    const byPlatform = demo.accounts.map(account => ({
+      label: platMeta(account.platform).label,
+      value: Number(account.followers) || 0,
+      color: platMeta(account.platform).c,
+    }));
+    const published = demo.posts.filter(post => post.status === 'published').length;
+    const scheduled = demo.posts.filter(post => post.status === 'scheduled').length;
+    const drafts = demo.posts.filter(post => post.status === 'draft').length;
+    const unread = demo.convs.reduce((total, conv) => total + (conv.unread || 0), 0);
     return `
       <div class="hero">
-        <div><h1>${esc(t('analytics'))} <em>·</em> ${nf(analyticsState.range)} ${V2.lang === 'fa' ? 'روز' : 'days'}</h1><p>${esc(t('vs_prev'))}</p></div>
+        <div><h1>${esc(t('analytics'))} <em>·</em> ${nf(analyticsState.range)} ${V2.lang === 'fa' ? 'روز' : 'days'}</h1><p>${V2.lang === 'fa' ? 'فقط داده‌های ثبت‌شده در فضای کاری' : 'Recorded workspace data only'}</p></div>
         <div style="display:flex;gap:8px;align-items:center">
           <div class="tabs">${[7, 30].map(r => `<button data-range="${r}" class="${analyticsState.range === r ? 'active' : ''}">${nf(r)}d</button>`).join('')}</div>
           <button class="btn" id="export-btn">${ic('download', 14)} ${esc(t('export'))}</button>
         </div>
       </div>
       <div class="grid g-3" style="margin-bottom:14px">
-        <section class="card"><div class="card-hd"><h3>${esc(t('reach'))}</h3>${delta(12.4)}</div><div class="val" style="font-size:26px;font-weight:800">${compact(metrics.reduce((a, m) => a + m.reach, 0))}</div>${spark(metrics.map(m => m.reach), 'var(--acc-1)', 240, 44)}</section>
-        <section class="card"><div class="card-hd"><h3>${esc(t('engagement'))}</h3>${delta(6.1)}</div><div class="val" style="font-size:26px;font-weight:800">${pct(metrics.reduce((a, m) => a + m.reach, 0) ? (metrics.reduce((a, m) => a + m.engagement, 0) / metrics.reduce((a, m) => a + m.reach, 0)) * 100 : 0)}</div>${spark(metrics.map(m => m.engagement), 'var(--acc-3)', 240, 44)}</section>
-        <section class="card"><div class="card-hd"><h3>${esc(t('followers'))}</h3>${delta(3.2)}</div><div class="val" style="font-size:26px;font-weight:800">${compact(metrics[metrics.length - 1]?.followers || 0)}</div>${spark(metrics.map(m => m.followers), 'var(--ok)', 240, 44)}</section>
+        <section class="card"><div class="card-hd"><h3>${esc(t('reach'))}</h3>${delta(change(currentReach, prevReach))}</div><div class="val" style="font-size:26px;font-weight:800">${compact(reach)}</div>${spark(metrics.map(m => m.reach), 'var(--acc-1)', 240, 44)}</section>
+        <section class="card"><div class="card-hd"><h3>${esc(t('engagement'))}</h3>${delta(change(currentEngagementRate, prevEngagementRate))}</div><div class="val" style="font-size:26px;font-weight:800">${pct(reach ? (engagement / reach) * 100 : 0)}</div>${spark(metrics.map(m => m.engagement), 'var(--acc-3)', 240, 44)}</section>
+        <section class="card"><div class="card-hd"><h3>${esc(t('followers'))}</h3>${delta(change(followers, followerBefore))}</div><div class="val" style="font-size:26px;font-weight:800">${compact(followers)}</div>${spark(metrics.map(m => m.followers), 'var(--ok)', 240, 44)}</section>
       </div>
       <div class="grid g-main-side">
         <section class="card">
           <div class="card-hd"><h3>${ic('chart', 16)} ${esc(t('reach_trend'))}</h3><div class="chart-legend"><span><i style="background:var(--acc-1)"></i>${esc(t('reach'))}</span><span><i style="background:var(--acc-3)"></i>${esc(t('engagement'))}</span></div></div>
-          ${lineChart([{ data: metrics.map(m => m.reach), color: 'var(--acc-1)' }, { data: metrics.map(m => m.engagement * 8), color: 'var(--acc-3)', fill: false }], { h: 260, labels: metrics.filter((_, i) => i % Math.ceil(metrics.length / 6) === 0).map(m => V2.lang === 'fa' ? nf(m.day + 1) : String(m.day + 1)) })}
+          ${lineChart([{ data: metrics.map(m => m.reach), color: 'var(--acc-1)' }, { data: metrics.map(m => m.engagement), color: 'var(--acc-3)', fill: false }], { h: 260, labels: metrics.filter((_, i) => i % Math.max(1, Math.ceil(metrics.length / 6)) === 0).map(m => m.date || (m.day + 1)) })}
         </section>
         <section class="card">
-          <div class="card-hd"><h3>${ic('layers', 16)} ${esc(t('reach_by_platform'))}</h3></div>
-          ${donut(byPlatform)}
+          <div class="card-hd"><h3>${ic('layers', 16)} ${V2.lang === 'fa' ? 'دنبال‌کننده به تفکیک کانال' : 'Followers by channel'}</h3></div>
+          ${byPlatform.some(item => item.value > 0) ? donut(byPlatform) : `<div class="empty">${esc(t('no_data'))}</div>`}
         </section>
       </div>
       <div class="grid g-main-side" style="margin-top:14px">
         <section class="card">
           <div class="card-hd"><h3>${ic('studio', 16)} ${esc(t('posts_table'))}</h3><a class="link" href="#studio">${esc(t('studio'))} →</a></div>
           <table class="data"><thead><tr><th>${esc(t('title_ph'))}</th><th>${esc(t('status'))}</th><th>${esc(t('channels'))}</th><th>${esc(t('reach'))}</th><th>${esc(t('engagement'))}</th></tr></thead><tbody>
-            ${demo.posts.slice(0, 6).map(p => `<tr>
-              <td><b>${esc(p.title)}</b><div class="faint" style="font-size:10.6px">${esc(fmtDateTime(p.at))}</div></td>
-              <td>${statusPill(p.status)}</td>
-              <td style="display:flex;gap:5px">${p.platforms.map(pl => `<span style="color:${platMeta(pl).c}">${ic(platMeta(pl).icon, 14)}</span>`).join('') || '—'}</td>
-              <td>${p.reach ? compact(p.reach) : '—'}</td>
-              <td>${p.engagement ? pct(p.engagement) : '—'}</td>
-            </tr>`).join('')}
+            ${demo.posts.slice(0, 6).map(post => `<tr>
+              <td><b>${esc(post.title)}</b><div class="faint" style="font-size:10.6px">${esc(fmtDateTime(post.at))}</div></td>
+              <td>${statusPill(post.status)}</td>
+              <td style="display:flex;gap:5px">${post.platforms.map(platform => `<span style="color:${platMeta(platform).c}">${ic(platMeta(platform).icon, 14)}</span>`).join('') || '—'}</td>
+              <td>${post.reach ? compact(post.reach) : '—'}</td>
+              <td>${post.engagement ? pct(post.engagement) : '—'}</td>
+            </tr>`).join('') || `<tr><td colspan="5"><div class="empty">${esc(t('no_data'))}</div></td></tr>`}
           </tbody></table>
         </section>
         <section class="card">
-          <div class="card-hd"><h3>${ic('filter', 16)} ${esc(t('funnel'))}</h3></div>
-          <div class="funnel">
-            ${funnel.map(f => `<div class="funnel-row"><span class="funnel-label">${esc(f.l)}</span><div class="funnel-bar" style="width:${Math.max(18, (f.v / maxF) * 100)}%">${compact(f.v)}</div></div>`).join('')}
-          </div>
-          <div class="kv" style="margin-top:12px"><span>${esc(t('best_time'))}</span><b>21:00 – 22:30</b></div>
-          <div class="kv"><span>${esc(t('avg_response'))}</span><b>3m 12s</b></div>
+          <div class="card-hd"><h3>${ic('filter', 16)} ${V2.lang === 'fa' ? 'خلاصهٔ عملیاتی' : 'Operational summary'}</h3></div>
+          <div class="kv"><span>${esc(t('published'))}</span><b>${nf(published)}</b></div>
+          <div class="kv"><span>${esc(t('scheduled'))}</span><b>${nf(scheduled)}</b></div>
+          <div class="kv"><span>${esc(t('draft'))}</span><b>${nf(drafts)}</b></div>
+          <div class="kv"><span>${esc(t('unread'))}</span><b>${nf(unread)}</b></div>
+          <div class="faint" style="font-size:10.6px;line-height:1.8;margin-top:12px">${V2.lang === 'fa' ? 'زمان بهینه و میانگین پاسخ تا زمانی که دادهٔ واقعی کافی ثبت نشود نمایش داده نمی‌شود.' : 'Best-time and response-time estimates stay hidden until enough real data is recorded.'}</div>
         </section>
       </div>`;
   },
   wire() {
-    $$('[data-range]').forEach(b => b.onclick = () => { analyticsState.range = Number(b.dataset.range); renderRoute(); });
-    const ex = $('#export-btn'); if (ex) ex.onclick = () => {
-      const rows = ['day,reach,engagement,followers', ...demo.metrics.map(m => `${m.day + 1},${m.reach},${m.engagement},${m.followers}`)].join('\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([rows], { type: 'text/csv' }));
-      a.download = 'arst-analytics.csv'; a.click(); toast(t('export'));
+    $$('[data-range]').forEach(button => button.onclick = () => { analyticsState.range = Number(button.dataset.range); renderRoute(); });
+    const exportButton = $('#export-btn'); if (exportButton) exportButton.onclick = () => {
+      const rows = ['date,reach,engagement,followers', ...demo.metrics.map(metric => `${metric.date || metric.day + 1},${metric.reach},${metric.engagement},${metric.followers}`)].join('\n');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([rows], { type: 'text/csv' }));
+      link.download = 'arst-analytics.csv'; link.click(); URL.revokeObjectURL(link.href); toast(t('export'));
     };
   }
 };
+
 
 /* ---------- Channels ---------- */
 VIEWS.channels = {
@@ -1212,10 +1258,10 @@ VIEWS.channels = {
             </div>
             <div class="cc-stats">
               <div class="cc-stat"><b>${compact(a.followers)}</b><span>${esc(t('followers'))}</span></div>
-              <div class="cc-stat"><b>${healthScore(a)}%</b><span>${esc(t('healthy'))}</span></div>
+              <div class="cc-stat"><b>${a.status === 'connected' ? esc(t('connected')) : a.status === 'pending' ? esc(t('pending')) : esc(t('needs_attention'))}</b><span>${esc(t('status'))}</span></div>
               <div class="cc-stat"><b>${a.mode === 'bridge' ? esc(t('bridge')) : esc(t('official'))}</b><span>mode</span></div>
             </div>
-            <div style="margin-bottom:12px">${spark(Array.from({ length: 14 }, (_, i) => (a.followers || 100) * (.9 + Math.sin(i / 2.2) * .05 + i * .008)), m.c, 220, 30)}</div>
+            <div class="faint" style="margin-bottom:12px;font-size:10.4px">${V2.lang === 'fa' ? 'آخرین وضعیت ثبت‌شده از API کانال' : 'Latest status recorded by the channel API'}</div>
             <div class="cc-foot"><button class="btn sm" data-test="${a.id}">${ic('check', 13)} ${esc(t('test'))}</button><button class="btn sm ghost" data-edit="${a.id}">${ic('edit', 13)}</button><button class="btn sm ghost" data-del="${a.id}">${ic('trash', 13)}</button></div>
           </article>`;
         }).join('')}
@@ -1235,30 +1281,35 @@ VIEWS.channels = {
     let sheetEl = null;
     const openDialog = () => { sheetEl = openConnect(); $$('[data-conn]', sheetEl).forEach(b => b.onclick = () => { window.location.href = `/classic?connect=${encodeURIComponent(b.dataset.conn)}#accounts`; }); };
     $$('#connect-btn, #connect-tile').forEach(b => b.onclick = openDialog);
-    $$('[data-test]').forEach(b => b.onclick = () => toast(`${esc(t('test'))} ✓ ${platMeta(demo.accounts.find(a => a.id === Number(b.dataset.test))?.platform).label}`));
-    $$('[data-del]').forEach(b => b.onclick = () => { demo.accounts = demo.accounts.filter(a => a.id !== Number(b.dataset.del)); toast(t('trash')); renderRoute(); });
-    $$('[data-edit]').forEach(b => b.onclick = () => { const a = demo.accounts.find(x => x.id === Number(b.dataset.edit)); sheet(a.title, `<div class="field"><label>${esc(t('title_ph'))}</label><input class="input" value="${esc(a.title)}"></div><div class="field"><label>${esc(t('handle'))}</label><input class="input" value="${esc(a.handle)}"></div>`, `<button class="btn ghost" data-close>${esc(t('dismiss'))}</button><button class="btn primary" data-close>${esc(t('save'))}</button>`); });
+    $$('[data-test]').forEach(b => b.onclick = async () => {
+      try {
+        const result = await api(`/accounts/${Number(b.dataset.test)}/test`, { method: 'POST' });
+        toast(result.ok ? (V2.lang === 'fa' ? 'اتصال با موفقیت بررسی شد.' : 'Connection verified.') : (result.detail || t('needs_attention')), result.ok ? 'ok' : 'warn');
+        await loadState(); renderRoute();
+      } catch (error) { toast(error.message, 'bad'); }
+    });
+    $$('[data-del]').forEach(b => b.onclick = async () => {
+      if (!window.confirm(V2.lang === 'fa' ? 'این اتصال و اعتبارنامه‌های ذخیره‌شده حذف شود؟' : 'Delete this connection and its stored credentials?')) return;
+      try { await api(`/accounts/${Number(b.dataset.del)}`, { method: 'DELETE' }); await loadState(); toast(t('trash')); renderRoute(); }
+      catch (error) { toast(error.message, 'bad'); }
+    });
+    $$('[data-edit]').forEach(b => b.onclick = () => { window.location.href = '/classic#accounts'; });
   }
 };
 
 /* ---------- Team ---------- */
-const teamMembers = [
-  { name: 'Amirreza Salehi', email: 'amirrza2000@yahoo.com', role: 'owner', active: true, color: '#7c6bff' },
-  { name: 'Mina Rad', email: 'mina@arst.io', role: 'admin', active: true, color: '#22d3ee' },
-  { name: 'Sina Karimi', email: 'sina@arst.io', role: 'member', active: true, color: '#f472b6' },
-  { name: 'Sara M.', email: 'sara@arst.io', role: 'member', active: false, color: '#fbbf24' }
-];
 VIEWS.team = {
   render() {
+    const canManage = ['owner', 'admin'].includes(V2.user?.role);
     return `
       <div class="hero">
         <div><h1>${esc(t('team'))} <em>·</em> ${nf(teamMembers.length)}</h1><p>${V2.lang === 'fa' ? 'نقش‌ها، دعوت‌نامه‌ها و دسترسی‌ها.' : 'Roles, invites and access.'}</p></div>
-        <button class="btn primary" id="invite-btn">${ic('plus', 14)} ${esc(t('invite'))}</button>
+        ${canManage ? `<button class="btn primary" id="invite-btn">${ic('plus', 14)} ${esc(t('invite'))}</button>` : ''}
       </div>
       <div class="grid g-3" style="margin-bottom:14px">
         <section class="card kpi"><div class="kpi-top"><span class="chip-ico">${ic('user', 15)}</span>${esc(t('team'))}</div><div class="val">${nf(teamMembers.length)}</div></section>
         <section class="card kpi" style="--tone:var(--acc-2)"><div class="kpi-top"><span class="chip-ico">${ic('check', 15)}</span>${esc(t('active'))}</div><div class="val">${nf(teamMembers.filter(m => m.active).length)}</div></section>
-        <section class="card kpi" style="--tone:var(--warn)"><div class="kpi-top"><span class="chip-ico">${ic('clock', 15)}</span>${esc(t('pending'))}</div><div class="val">1</div></section>
+        <section class="card kpi" style="--tone:var(--warn)"><div class="kpi-top"><span class="chip-ico">${ic('clock', 15)}</span>${esc(t('inactive'))}</div><div class="val">${nf(teamMembers.filter(m => !m.active).length)}</div></section>
       </div>
       <section class="card">
         <div class="card-hd"><h3>${ic('team', 16)} ${V2.lang === 'fa' ? 'اعضای فضای کاری' : 'Workspace members'}</h3></div>
@@ -1267,17 +1318,15 @@ VIEWS.team = {
             <td style="display:flex;align-items:center;gap:9px">${avatar(m.name, 32, m.color)}<div><b>${esc(m.name)}</b><div class="faint" style="font-size:10.8px">${esc(m.email)}</div></div></td>
             <td><span class="pill ${m.role === 'owner' ? 'info' : ''}">${esc(t(m.role))}</span></td>
             <td>${m.active ? `<span class="pill ok"><span class="dot"></span>${esc(t('active'))}</span>` : `<span class="pill"><span class="dot"></span>${esc(t('inactive'))}</span>`}</td>
-            <td style="text-align:end">${m.role === 'owner' ? '<span class="faint" style="font-size:10.6px">—</span>' : `<button class="icon-btn" data-rm="${i}">${ic('trash', 14)}</button>`}</td>
+            <td style="text-align:end">${!canManage || m.role === 'owner' ? '<span class="faint" style="font-size:10.6px">—</span>' : `<button class="icon-btn" data-manage-member="${i}" title="${esc(t('settings'))}">${ic('edit', 14)}</button>`}</td>
           </tr>`).join('')}
         </tbody></table>
       </section>`;
   },
   wire() {
-    $('#invite-btn').onclick = () => {
-      const el = sheet(t('invite'), `<div class="field"><label>${esc(t('contact'))}</label><input class="input" placeholder="name@company.com"></div><div class="field"><label>${esc(t('role'))}</label><select class="input"><option>member</option><option>admin</option></select></div>`, `<button class="btn ghost" data-close>${esc(t('dismiss'))}</button><button class="btn primary" data-close>${esc(t('invite'))}</button>`);
-      el.querySelector('.btn.primary').onclick = () => toast(`${t('invite')} ✓`);
-    };
-    $$('[data-rm]').forEach(b => b.onclick = () => { teamMembers.splice(Number(b.dataset.rm), 1); toast(t('trash')); renderRoute(); });
+    const inviteButton = $('#invite-btn');
+    if (inviteButton) inviteButton.onclick = () => { window.location.href = '/classic#team'; };
+    $$('[data-manage-member]').forEach(button => button.onclick = () => { window.location.href = '/classic#team'; });
   }
 };
 
@@ -1303,7 +1352,7 @@ VIEWS.settings = {
 
         <section class="card">
           <div class="card-hd"><h3>${ic('user', 16)} ${esc(t('contact'))}</h3></div>
-          <div class="field"><label>${V2.lang === 'fa' ? 'نام' : 'Name'}</label><input class="input" value="${esc(V2.user?.name || '')}"></div>
+          <div class="field"><label>${V2.lang === 'fa' ? 'نام' : 'Name'}</label><input class="input" id="settings-name" value="${esc(V2.user?.name || '')}"></div>
           <div class="field"><label>Email</label><input class="input" value="${esc(V2.user?.email || '')}" disabled></div>
           <div class="field"><label>${esc(t('role'))}</label><input class="input" value="${esc(V2.user?.role || '')}" disabled></div>
           <div style="display:flex;gap:8px"><button class="btn primary" data-save>${esc(t('save'))}</button><button class="btn" data-pw>${esc(t('change_pw'))}</button></div>
@@ -1311,14 +1360,14 @@ VIEWS.settings = {
 
         <section class="card">
           <div class="card-hd"><h3>${ic('shield', 16)} ${esc(t('security'))}</h3><span class="pill ok"><span class="dot"></span>TLS</span></div>
-          <div class="set-row"><div class="sr-label"><b>${V2.lang === 'fa' ? 'ورود دومرحله‌ای' : 'Two-factor auth'}</b><span>${V2.lang === 'fa' ? 'TOTP (نسخه ۲.۱)' : 'TOTP (planned 2.1)'}</span></div><span class="switch"></span></div>
-          <div class="set-row"><div class="sr-label"><b>${V2.lang === 'fa' ? 'نشست‌های فعال' : 'Active sessions'}</b><span>1</span></div><button class="btn sm">${esc(t('logout'))}</button></div>
+          <div class="set-row"><div class="sr-label"><b>${V2.lang === 'fa' ? 'ورود دومرحله‌ای' : 'Two-factor auth'}</b><span>${V2.lang === 'fa' ? 'در این نسخه در دسترس نیست' : 'Not available in this release'}</span></div><span class="pill">—</span></div>
+          <div class="set-row"><div class="sr-label"><b>${V2.lang === 'fa' ? 'نشست فعلی' : 'Current session'}</b><span>${V2.lang === 'fa' ? 'این مرورگر' : 'This browser'}</span></div><button class="btn sm" id="settings-logout">${esc(t('logout'))}</button></div>
           <div class="set-row"><div class="sr-label"><b>${V2.lang === 'fa' ? 'لاگ فعالیت' : 'Activity log'}</b><span>${esc(t('activity'))}</span></div><button class="btn sm" id="log-btn">${esc(t('open'))}</button></div>
         </section>
 
         <section class="card">
           <div class="card-hd"><h3>${ic('layers', 16)} ${esc(t('cockpit'))}</h3></div>
-          <div class="set-row"><div class="sr-label"><b>${esc(t('demo_title'))}</b><span>${V2.demo ? 'ON' : 'OFF'}</span></div><span class="switch ${V2.demo ? 'on' : ''}"></span></div>
+          <div class="set-row"><div class="sr-label"><b>${esc(t('demo_title'))}</b><span>${V2.lang === 'fa' ? 'فقط دیتابیس فضای کاری' : 'Workspace database only'}</span></div><span class="pill ok"><span class="dot"></span>${esc(t('live'))}</span></div>
           <div class="set-row"><div class="sr-label"><b>${esc(t('density'))}</b><span>${V2.lang === 'fa' ? 'فشرده‌سازی فاصله‌ها' : 'Tighter spacing'}</span></div><span class="switch" id="density-sw"></span></div>
           <div class="set-row"><div class="sr-label"><b>UI 2.0</b><span>${esc(V2_VERSION)}</span></div><a class="btn sm" href="/classic">${ic('layers', 13)} ${esc(t('open_classic'))}</a></div>
           <div class="set-row"><div class="sr-label"><b>${V2.lang === 'fa' ? 'صفحه‌ساز سایت' : 'Site builder'}</b><span>${V2.lang === 'fa' ? 'لندینگ، وبلاگ، تماس و حریم خصوصی' : 'Landing, blog, contact and privacy'}</span></div><a class="btn sm" href="/classic#site-builder">${ic('edit', 13)} ${esc(t('open'))}</a></div>
@@ -1330,8 +1379,22 @@ VIEWS.settings = {
     $$('[data-theme-set]').forEach(b => b.onclick = () => { V2.theme = b.dataset.themeSet; save(); boot(); });
     $$('[data-lang-set]').forEach(b => b.onclick = () => { V2.lang = b.dataset.langSet; save(); boot(); });
     $$('[data-accent-set]').forEach(b => b.onclick = () => { V2.accent = b.dataset.accentSet; save(); document.documentElement.dataset.accent = V2.accent; renderRoute(); });
-    $$('[data-save]').forEach(b => b.onclick = () => toast(t('saved')));
-    $$('[data-pw]').forEach(b => b.onclick = () => sheet(t('change_pw'), `<div class="field"><label>${V2.lang === 'fa' ? 'رمز فعلی' : 'Current'}</label><input class="input" type="password"></div><div class="field"><label>${V2.lang === 'fa' ? 'رمز جدید' : 'New password'}</label><input class="input" type="password"></div>`, `<button class="btn ghost" data-close>${esc(t('dismiss'))}</button><button class="btn primary" data-close>${esc(t('save'))}</button>`));
+    $$('[data-save]').forEach(button => button.onclick = async () => {
+      const name = ($('#settings-name')?.value || '').trim();
+      if (!name) return toast(V2.lang === 'fa' ? 'نام نمی‌تواند خالی باشد.' : 'Name cannot be empty.', 'warn');
+      try { await api(`/users/${V2.user.id}`, { method: 'PUT', body: { name } }); await loadState(); toast(t('saved')); renderRoute(); }
+      catch (error) { toast(error.message, 'bad'); }
+    });
+    $$('[data-pw]').forEach(button => button.onclick = () => {
+      const panel = sheet(t('change_pw'), `<div class="field"><label>${V2.lang === 'fa' ? 'رمز جدید (حداقل ۸ کاراکتر)' : 'New password (8+ characters)'}</label><input class="input" id="new-password" type="password" minlength="8" autocomplete="new-password"></div>`, `<button class="btn ghost" data-close>${esc(t('dismiss'))}</button><button class="btn primary" id="password-save">${esc(t('save'))}</button>`);
+      panel.querySelector('#password-save').onclick = async () => {
+        const password = panel.querySelector('#new-password').value;
+        if (password.length < 8) return toast(V2.lang === 'fa' ? 'رمز باید حداقل ۸ کاراکتر باشد.' : 'Password must be at least 8 characters.', 'warn');
+        try { await api(`/users/${V2.user.id}/password`, { method: 'POST', body: { password } }); panel.remove(); toast(t('saved')); }
+        catch (error) { toast(error.message, 'bad'); }
+      };
+    });
+    const settingsLogout = $('#settings-logout'); if (settingsLogout) settingsLogout.onclick = () => { localStorage.removeItem('nexa.token'); location.href = '/classic'; };
     const log = $('#log-btn'); if (log) log.onclick = openActivitySheet;
     const d = $('#density-sw'); if (d) d.onclick = () => { d.classList.toggle('on'); document.documentElement.classList.toggle('compact'); };
   }

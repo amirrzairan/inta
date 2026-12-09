@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Telegram-first setup and clearer operations UX
+
+### Added
+- Guided «Quick start» page and three-step Telegram wizard: token inspection via `getMe`, verified bot identity, encrypted persistence, optional default destination, automatic webhook registration, status diagnostics and real delivery test.
+- Account-specific Telegram webhook route (`/api/webhooks/telegram/{account_id}`) with a random per-bot `X-Telegram-Bot-Api-Secret-Token`.
+- Telegram setup/status/send-test integration coverage plus webhook security, Slack HMAC and Meta fail-closed tests.
+
+### Changed
+- Simplified navigation and rebuilt the connection center around a primary Telegram path, clear readiness states and platform-specific guides.
+- Demo seed is opt-in (`NEXA_SEED_DEMO=1`); untouched legacy placeholders are removed conservatively, and Aurora no longer bundles or falls back to fabricated operational data.
+- Meta and Slack inbound webhooks now fail closed when their verification secrets are absent; Slack signatures are mandatory for URL verification, events and interactions.
+- Secret fields remain encrypted and are never echoed; an empty credential update keeps the stored value.
+
 ## [2.4.0] — 2026-12-08
 
 ### Added — visual public-site page builder
@@ -89,7 +102,7 @@
 - Buttons sent out are persisted on the message (`meta.buttons`) so the inbox shows exactly what the user saw.
 
 ### Notes
-Production deploy: `sudo /opt/nexa/update.sh` then `sudo /opt/nexa/scripts/doctor.sh`. For Telegram set `TELEGRAM_WEBHOOK_SECRET`; for Slack set `SLACK_SIGNING_SECRET` (Events + Interactivity); register the Slack app's Interactivity Request URL to the same `/api/webhooks/slack`.
+Production deploy: `sudo /opt/nexa/update.sh` then `sudo /opt/nexa/scripts/doctor.sh`. Set `SLACK_SIGNING_SECRET` for Events + Interactivity and register the Interactivity Request URL as `/api/webhooks/slack`. Current ARST releases generate Telegram webhook secrets per account; no shared Telegram environment secret is used.
 
 ## [1.6.0] — 2026-12-08
 
@@ -108,7 +121,7 @@ Production deploy: `sudo /opt/nexa/update.sh` then `sudo /opt/nexa/scripts/docto
 - Removed the hardcoded Meta webhook HMAC fallback secret (`nexa_demo_secret`); signature verification is now active only when `META_WEBHOOK_SECRET` is set, otherwise the app logs a loud demo-mode warning (same honest pattern as Slack). No secrets in the repo.
 
 ### Notes
-Production deploy: `sudo /opt/nexa/update.sh` then `sudo /opt/nexa/scripts/doctor.sh`. Set `META_WEBHOOK_SECRET`, `SLACK_SIGNING_SECRET` and `TELEGRAM_WEBHOOK_SECRET` in `.env` on the server for signature-verified webhooks.
+Production deploy: `sudo /opt/nexa/update.sh` then `sudo /opt/nexa/scripts/doctor.sh`. Set `META_WEBHOOK_SECRET` and `SLACK_SIGNING_SECRET` in `.env`; current ARST releases generate and verify a different Telegram webhook secret per connected account.
 
 ## [1.5.0] — 2026-12-08
 

@@ -131,10 +131,10 @@ async function loadDashboard() {
         <span class="onboard-rocket">${icon('rocket', 26)}</span>
         <div class="onboard-text">
           <h3>${NX.lang === 'fa' ? 'هنوز هیچ کانالی وصل نکرده‌اید' : 'No channels connected yet'}</h3>
-          <p>${NX.lang === 'fa' ? 'اولین کانالتان (تلگرام، اینستاگرام، واتساپ…) را از «مرکز اتصال» در کمتر از ۵ دقیقه وصل کنید.' : 'Connect your first channel (Telegram, Instagram, WhatsApp…) from the Connection center in under 5 minutes.'}</p>
+          <p>${NX.lang === 'fa' ? 'از تلگرام شروع کنید؛ ARST توکن، هویت بات و وبهوک را مرحله‌به‌مرحله بررسی می‌کند.' : 'Start with Telegram; ARST verifies the token, bot identity, and webhook step by step.'}</p>
         </div>
         <div class="onboard-actions">
-          <button class="btn btn-primary btn-sm" onclick="navigate('#accounts')">${icon('accounts', 15)} ${NX.lang === 'fa' ? 'مرکز اتصال' : 'Connection center'}</button>
+          <button class="btn btn-primary btn-sm" onclick="openTelegramWizard()">${icon('telegram', 15)} ${NX.lang === 'fa' ? 'اتصال تلگرام' : 'Connect Telegram'}</button>
           <button class="btn btn-ghost btn-sm onboard-ghost" onclick="navigate('#studio')">${icon('studio', 15)} ${NX.lang === 'fa' ? 'ساخت پست' : 'Create post'}</button>
         </div>
       </div>`;
@@ -443,58 +443,75 @@ const CONNECTABLE = [
   { p: 'bale', mode: 'bridge' }, { p: 'rubika', mode: 'bridge' }, { p: 'eitaa', mode: 'bridge' }, { p: 'soroush', mode: 'bridge' }
 ];
 function viewAccounts() {
-  const connections = CONNECTABLE.map(({ p, mode }) => {
+  const fa = NX.lang === 'fa';
+  const isAdmin = ['owner', 'admin'].includes(NX.user?.role);
+  const otherConnections = CONNECTABLE.filter(item => item.p !== 'telegram').map(({ p, mode }) => {
     const meta = PLATFORM_META[p];
     const ic = ['bale','rubika','eitaa','soroush'].includes(p) ? 'message' : p;
-    return `<button class="conn-card" onclick="openGuideModal('${p}')" type="button">
-      <span class="conn-dot" style="background:${meta.color}">${icon(ic, 17)}</span>
-      <span class="conn-meta"><b>${esc(meta.label)}</b><small>${mode === 'official' ? (NX.lang === 'fa' ? 'API رسمی' : 'Official API') : (NX.lang === 'fa' ? 'از طریق bridge' : 'Via bridge')}</small></span>
-      ${icon('chevron_left', 14)}
-    </button>`;
+    return `<button class="channel-choice" onclick="openGuideModal('${p}')" type="button"><span style="--channel-color:${meta.color}">${icon(ic, 18)}</span><div><b>${esc(meta.label)}</b><small>${mode === 'official' ? (fa ? 'اتصال رسمی' : 'Official API') : 'Bridge'}</small></div>${icon('chevron_left', 14)}</button>`;
   }).join('');
   return `
+    <section class="channels-hero">
+      <div><span class="channels-kicker">${icon('accounts', 14)} ${fa ? 'مرکز اتصال' : 'Connection center'}</span><h1>${fa ? 'کانال‌ها را ساده و مطمئن وصل کنید' : 'Connect channels with confidence'}</h1><p>${fa ? 'از تلگرام شروع کنید؛ ARST توکن، هویت بات، وبهوک و تحویل پیام را مرحله‌به‌مرحله بررسی می‌کند.' : 'Start with Telegram. ARST verifies identity, webhook delivery, and real message sending step by step.'}</p></div>
+      <button class="btn btn-primary btn-lg" type="button" onclick="openTelegramWizard()" ${!isAdmin ? 'disabled' : ''}>${icon('telegram', 17)} ${fa ? 'اتصال تلگرام' : 'Connect Telegram'}</button>
+    </section>
     <div class="kpi-grid kpi-4" id="accounts-kpis">${'<div class="kpi-card skeleton"></div>'.repeat(4)}</div>
-    <div class="card conn-center">
-      <div class="card-header"><div class="card-title">${icon('zap', 16)}<h3>${NX.lang === 'fa' ? 'مرکز اتصال پیام‌رسان‌ها' : 'Connection center'}</h3></div><span class="muted conn-hint">${NX.lang === 'fa' ? 'روی هر پلتفرم بزنید: راهنمای کامل + افزودن به پنل' : 'Click any platform: full guide + add to panel'}</span></div>
-      <div class="conn-grid">${connections}</div>
-    </div>
-    <div class="card">
-      <div class="card-header"><div class="card-title">${icon('accounts', 16)}<h3>${esc(t('accounts'))}</h3></div><button class="btn btn-primary" onclick="openAccountModal()">${icon('plus', 16)} ${esc(t('accounts'))}</button></div>
-      <div class="table-wrap"><table class="table" id="accounts-table"><thead><tr><th>${esc(t('platform'))}</th><th>${esc(t('title'))}</th><th>${esc(t('handle'))}</th><th>${esc(t('status'))}</th><th class="num">${esc(t('followers'))}</th><th>${esc(t('actions'))}</th></tr></thead><tbody>${skeletonRows(6, 4)}</tbody></table></div>
-    </div>`;
+    <section class="connection-layout">
+      <article class="telegram-feature-card">
+        <div class="telegram-feature-icon">${icon('telegram', 28)}</div><div><span>${fa ? 'پیشنهاد برای شروع' : 'Recommended first'}</span><h2>Telegram Bot API</h2><p>${fa ? 'فقط توکن BotFather را وارد کنید. نام بات خودکار خوانده می‌شود و در صورت آماده‌بودن HTTPS، وبهوک همان لحظه فعال خواهد شد.' : 'Paste a BotFather token. Bot identity is read automatically and the webhook is enabled when HTTPS is ready.'}</p><ul><li>${icon('check',12)} ${fa ? 'توکن رمزنگاری‌شده' : 'Encrypted token'}</li><li>${icon('check',12)} ${fa ? 'پیام ورودی به اینباکس' : 'Inbox delivery'}</li><li>${icon('check',12)} ${fa ? 'تست ارسال واقعی' : 'Real send test'}</li></ul></div><button class="btn btn-primary" onclick="openTelegramWizard()" ${!isAdmin ? 'disabled' : ''}>${fa ? 'شروع راه‌اندازی' : 'Start setup'} ${icon('chevron_left',14)}</button>
+      </article>
+      <article class="other-channels-card card"><div class="card-header"><div class="card-title">${icon('grid-3',16)}<h3>${fa ? 'سایر پیام‌رسان‌ها' : 'Other channels'}</h3></div><small>${fa ? 'راهنمای مخصوص هر سرویس' : 'Platform-specific guides'}</small></div><div class="channel-choice-grid">${otherConnections}</div></article>
+    </section>
+    <section class="connected-channels card">
+      <div class="card-header"><div class="card-title">${icon('check_circle',16)}<h3>${fa ? 'اتصال‌های فضای کاری' : 'Workspace connections'}</h3><span class="channel-count" id="channel-count">…</span></div><button class="btn btn-secondary btn-sm" onclick="openAccountModal('whatsapp')" ${!isAdmin ? 'disabled' : ''}>${icon('plus',14)} ${fa ? 'اتصال سرویس دیگر' : 'Other service'}</button></div>
+      <div class="channel-list" id="accounts-list">${'<div class="channel-row skeleton"></div>'.repeat(3)}</div>
+    </section>`;
 }
 
 async function loadAccounts() {
   const kpisEl = document.getElementById('accounts-kpis');
-  const tbody = document.querySelector('#accounts-table tbody');
+  const list = document.getElementById('accounts-list');
   try {
     const data = await api('/accounts');
-    const connected = data.filter(a => a.status === 'connected').length;
-    const totalFollowers = data.reduce((a, b) => a + (b.followers || 0), 0);
+    window._accountsCache = data;
+    const connected = data.filter(account => account.status === 'connected').length;
+    const pending = data.filter(account => account.status === 'pending').length;
+    const needsAttention = data.filter(account => account.status === 'error').length;
     if (kpisEl) {
       const cards = [
-        { label: NX.lang === 'fa' ? 'کل کانال‌ها' : 'Total channels', value: nf(data.length), icon: 'accounts', tone: 'indigo' },
-        { label: t('connected'), value: nf(connected), icon: 'check_circle', tone: 'green' },
-        { label: NX.lang === 'fa' ? 'نیازمند توجه' : 'Needs attention', value: nf(data.length - connected), icon: 'alert', tone: 'amber' },
-        { label: t('kpi_followers'), value: compact(totalFollowers), icon: 'team', tone: 'rose' }
+        { label: NX.lang === 'fa' ? 'کل اتصال‌ها' : 'Connections', value: nf(data.length), icon: 'accounts', tone: 'indigo' },
+        { label: NX.lang === 'fa' ? 'کاملاً آماده' : 'Ready', value: nf(connected), icon: 'check_circle', tone: 'green' },
+        { label: NX.lang === 'fa' ? 'در حال تکمیل' : 'Pending', value: nf(pending), icon: 'clock', tone: 'amber' },
+        { label: NX.lang === 'fa' ? 'نیازمند بررسی' : 'Needs attention', value: nf(needsAttention), icon: 'alert', tone: 'rose' }
       ];
-      kpisEl.innerHTML = cards.map(k => `<div class="kpi-card tone-${k.tone}"><div class="kpi-top"><span class="kpi-icon">${icon(k.icon, 18)}</span></div><div class="kpi-value">${esc(k.value)}</div><div class="kpi-label">${esc(k.label)}</div></div>`).join('');
+      kpisEl.innerHTML = cards.map(card => `<div class="kpi-card tone-${card.tone}"><div class="kpi-top"><span class="kpi-icon">${icon(card.icon,18)}</span></div><div class="kpi-value">${esc(card.value)}</div><div class="kpi-label">${esc(card.label)}</div></div>`).join('');
     }
-    if (tbody) {
-      tbody.innerHTML = data.map(a => `
-        <tr><td>${platformPill(a.platform)}</td><td class="cell-title">${esc(a.title)}</td><td class="mono">${esc(a.handle || '—')}</td><td>${statusPill(a.status)}</td><td class="num">${esc(compact(a.followers))}</td>
-          <td class="row-actions"><button class="btn btn-secondary btn-sm" onclick="testAccount(${a.id})">${esc(t('test'))}</button>
-          <button class="btn btn-ghost btn-sm" onclick="openEditAccountModal(${a.id})" aria-label="${NX.lang === 'fa' ? 'ویرایش کانال' : 'Edit channel'}" title="${NX.lang === 'fa' ? 'ویرایش کانال' : 'Edit channel'}">${icon('edit', 15)} ${NX.lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
-          <button class="btn btn-ghost btn-sm danger-text" onclick="deleteAccount(${a.id})" aria-label="${esc(t('remove'))}">${icon('trash', 15)}</button></td></tr>`).join('')
-        || `<tr><td colspan="6" class="muted">${esc(t('no_data'))}</td></tr>`;
+    const count = document.getElementById('channel-count'); if (count) count.textContent = nf(data.length);
+    if (list) {
+      list.innerHTML = data.map(account => {
+        const meta = PLATFORM_META[account.platform] || { label: account.platform, color: '#64748b' };
+        const ic = ['bale','rubika','eitaa','soroush'].includes(account.platform) ? 'message' : account.platform;
+        const telegram = account.platform === 'telegram';
+        const statusText = account.status === 'connected' ? (NX.lang === 'fa' ? 'آماده' : 'Ready') : account.status === 'pending' ? (NX.lang === 'fa' ? 'نیازمند تکمیل' : 'Setup pending') : (NX.lang === 'fa' ? 'خطای اتصال' : 'Connection error');
+        return `<article class="channel-row ${account.status}">
+          <span class="channel-row-icon" style="--channel-color:${meta.color}">${icon(ic,20)}</span>
+          <div class="channel-row-main"><div><b>${esc(account.title)}</b><span>${esc(account.handle || meta.label)}</span></div><small>${account.mode === 'bridge' ? 'Bridge' : (NX.lang === 'fa' ? 'API رسمی' : 'Official API')} · ${account.external_id ? esc(account.external_id) : (telegram ? (NX.lang === 'fa' ? 'بدون مقصد پیش‌فرض' : 'No default destination') : '—')}</small></div>
+          <span class="channel-health ${account.status}"><i></i>${esc(statusText)}</span>
+          <div class="channel-row-actions">
+            ${telegram ? `<button class="btn btn-secondary btn-sm" onclick="openTelegramTest(${account.id})">${icon('send',13)} ${NX.lang === 'fa' ? 'تست ارسال' : 'Send test'}</button><button class="btn btn-ghost btn-sm" onclick="checkTelegramSetup(${account.id})">${icon('refresh',13)} ${NX.lang === 'fa' ? 'بررسی' : 'Check'}</button>${account.status !== 'connected' ? `<button class="btn btn-ghost btn-sm" onclick="activateTelegramWebhook(${account.id})">${icon('zap',13)} ${NX.lang === 'fa' ? 'فعال‌سازی وبهوک' : 'Enable webhook'}</button>` : ''}` : `<button class="btn btn-secondary btn-sm" onclick="testAccount(${account.id}, '${account.platform}')">${icon('refresh',13)} ${NX.lang === 'fa' ? 'آزمون اتصال' : 'Test'}</button>`}
+            <button class="icon-btn" onclick="openEditAccountModal(${account.id})" title="${NX.lang === 'fa' ? 'ویرایش' : 'Edit'}">${icon('edit',15)}</button><button class="icon-btn danger-text" onclick="deleteAccount(${account.id})" title="${esc(t('remove'))}">${icon('trash',15)}</button>
+          </div>
+        </article>`;
+      }).join('') || `<div class="channels-empty"><span>${icon('accounts',34)}</span><h3>${NX.lang === 'fa' ? 'هنوز کانالی متصل نیست' : 'No channel connected yet'}</h3><p>${NX.lang === 'fa' ? 'برای شروع، بات تلگرام را در چند مرحلهٔ کوتاه وصل کنید.' : 'Start by connecting a Telegram bot in a few clear steps.'}</p><button class="btn btn-primary" onclick="openTelegramWizard()">${icon('telegram',15)} ${NX.lang === 'fa' ? 'اتصال تلگرام' : 'Connect Telegram'}</button></div>`;
     }
   } catch (err) {
-    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">${esc(err.message)}</td></tr>`;
+    if (list) list.innerHTML = `<div class="channels-empty danger-text">${icon('alert',30)}<p>${esc(err.message)}</p></div>`;
   }
   maybeOpenRequestedConnector();
 }
 
-function openAccountModal(initialPlatform = '') {
+function openAccountModal(initialPlatform = 'whatsapp') {
+  if (initialPlatform === 'telegram') return openTelegramWizard();
   const fa = NX.lang === 'fa';
   const dialog = modal(fa ? 'اتصال کانال جدید' : 'Connect a new channel', `
     <div class="connector-intro">
@@ -503,7 +520,7 @@ function openAccountModal(initialPlatform = '') {
     </div>
     <form id="account-form" class="form-grid connector-form">
       <div class="form-section wide"><span class="form-section-number">۱</span><span><b>${fa ? 'پلتفرم و روش اتصال' : 'Platform & connection method'}</b><small>${fa ? 'ابتدا سرویس مقصد را انتخاب کنید.' : 'Choose the destination service first.'}</small></span></div>
-      <label><span>${fa ? 'پلتفرم' : 'Platform'} <em>*</em></span><select class="input" id="acc-platform" required onchange="syncAccountForm()"><optgroup label="${fa ? 'سرویس‌های جهانی' : 'International'}"><option value="telegram">Telegram</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="discord">Discord</option><option value="slack">Slack</option></optgroup><optgroup label="${fa ? 'پیام‌رسان‌های ایرانی (Bridge)' : 'Iranian messengers (Bridge)'}"><option value="bale">Bale</option><option value="rubika">Rubika</option><option value="eitaa">Eitaa</option><option value="soroush">Soroush</option></optgroup></select></label>
+      <label><span>${fa ? 'پلتفرم' : 'Platform'} <em>*</em></span><select class="input" id="acc-platform" required onchange="syncAccountForm()"><optgroup label="${fa ? 'سرویس‌های جهانی' : 'International'}"><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="discord">Discord</option><option value="slack">Slack</option></optgroup><optgroup label="${fa ? 'پیام‌رسان‌های ایرانی (Bridge)' : 'Iranian messengers (Bridge)'}"><option value="bale">Bale</option><option value="rubika">Rubika</option><option value="eitaa">Eitaa</option><option value="soroush">Soroush</option></optgroup></select></label>
       <label><span>${fa ? 'روش اتصال' : 'Connection mode'}</span><select class="input" id="acc-mode" disabled><option value="official">${fa ? 'API رسمی' : 'Official API'}</option><option value="bridge">Bridge</option></select></label>
       <div class="connection-summary wide" id="connection-summary" aria-live="polite"></div>
 
@@ -549,7 +566,7 @@ function openAccountModal(initialPlatform = '') {
 }
 
 function syncAccountForm() {
-  const platform = document.getElementById('acc-platform')?.value || 'telegram';
+  const platform = document.getElementById('acc-platform')?.value || 'whatsapp';
   const iranian = ['bale', 'rubika', 'eitaa', 'soroush'].includes(platform);
   const mode = document.getElementById('acc-mode');
   if (mode) mode.value = iranian ? 'bridge' : 'official';
@@ -664,6 +681,7 @@ const CONNECTOR_GUIDES = {
 };
 
 function openGuideModal(platform) {
+  if (platform === 'telegram') return openTelegramWizard();
   const guide = CONNECTOR_GUIDES[platform];
   if (!guide) return;
   const meta = PLATFORM_META[platform] || { label: platform, color: '#64748b' };
@@ -678,7 +696,8 @@ function openGuideModal(platform) {
 
 function closeGuideAndAdd(platform) {
   document.querySelectorAll('.modal').forEach(el => el.remove());
-  openAccountModal();
+  if (platform === 'telegram') return openTelegramWizard();
+  openAccountModal(platform);
   const select = document.getElementById('acc-platform');
   if (select) { select.value = platform; syncAccountForm(); }
 }
@@ -1482,7 +1501,7 @@ function viewRegister() {
         <div class="lb-bottom">
           <div class="lb-badge">${icon('spark', 14)} ARST v${APP_VERSION} · insta.amirrezasalehi.ir</div>
           <h1 class="lb-headline">${NX.lang === 'fa' ? 'همهٔ عملیات شبکه‌های اجتماعی، در یک مرکز فرماندهی' : 'All your social operations in one command center'}</h1>
-          <div class="auth-chips"><span class="auth-chip" style="animation-delay:.1s">${icon('trending_up', 13)} Reach +38%</span><span class="auth-chip" style="animation-delay:.25s">${icon('message', 13)} ${NX.lang === 'fa' ? 'پاسخ‌گویی سریع' : 'Fast replies'}</span><span class="auth-chip" style="animation-delay:.4s">${icon('zap', 13)} ${NX.lang === 'fa' ? 'اتوماسیون هوشمند' : 'Smart automation'}</span></div>
+          <div class="auth-chips"><span class="auth-chip" style="animation-delay:.1s">${icon('telegram', 13)} Telegram</span><span class="auth-chip" style="animation-delay:.25s">${icon('message', 13)} ${NX.lang === 'fa' ? 'پاسخ‌گویی یکپارچه' : 'Unified replies'}</span><span class="auth-chip" style="animation-delay:.4s">${icon('shield', 13)} ${NX.lang === 'fa' ? 'اتصال امن' : 'Secure connection'}</span></div>
         </div>
       </div>
       <div class="login-form-panel">
@@ -1532,16 +1551,17 @@ function viewInvite() {
 /* Routes registry                                                     */
 /* ================================================================== */
 const ROUTES = [
+  { hash: '#start', view: viewStart, load: loadStart, group: 'overview', icon: 'rocket' },
   { hash: '#dashboard', view: viewDashboard, load: loadDashboard, group: 'overview', icon: 'dashboard' },
-  { hash: '#hub', view: viewHub, load: loadHub, group: 'overview', icon: 'hub' },
+  { hash: '#hub', view: viewHub, load: loadHub, group: 'hidden', icon: 'hub', hidden: true },
   { hash: '#inbox', view: viewInbox, load: loadConversations, group: 'operations', icon: 'inbox' },
   { hash: '#accounts', view: viewAccounts, load: loadAccounts, group: 'operations', icon: 'accounts' },
-  { hash: '#team', view: viewTeam, load: loadTeam, group: 'operations', icon: 'team', adminOnly: true },
-  { hash: '#instagram', view: viewInstagram, load: loadInstagram, group: 'content', icon: 'instagram' },
+  { hash: '#analytics', view: viewAnalytics, load: loadAnalytics, group: 'operations', icon: 'analytics' },
+  { hash: '#team', view: viewTeam, load: loadTeam, group: 'system', icon: 'team', adminOnly: true },
+  { hash: '#instagram', view: viewInstagram, load: loadInstagram, group: 'hidden', icon: 'instagram', hidden: true },
   { hash: '#studio', view: viewStudio, load: loadScheduleSidebar, group: 'content', icon: 'studio', after: () => bindStudioPreview() },
   { hash: '#schedule', view: viewSchedule, load: loadSchedule, group: 'content', icon: 'schedule' },
-  { hash: '#automations', view: viewAutomations, load: loadAutomations, group: 'growth', icon: 'automations' },
-  { hash: '#analytics', view: viewAnalytics, load: loadAnalytics, group: 'growth', icon: 'analytics' },
+  { hash: '#automations', view: viewAutomations, load: loadAutomations, group: 'content', icon: 'automations' },
   { hash: '#site-builder', view: viewSiteBuilder, load: loadSiteBuilder, group: 'system', icon: 'site-builder', adminOnly: true },
   { hash: '#settings', view: viewSettings, load: loadSettings, group: 'system', icon: 'settings' },
   { hash: '#profile', view: viewProfile, load: () => setTimeout(renderAccentSwatches, 0), group: 'system', icon: 'profile' }

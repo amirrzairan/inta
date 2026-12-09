@@ -187,7 +187,7 @@ def verify_meta_signature(request: Request, payload: bytes, signature: str) -> b
     except Exception:
         secret = ""
     if not secret:
-        return True  # demo fallback: verification disabled unless META_WEBHOOK_SECRET is configured
+        return False
     expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature.replace("sha256=", ""))
 

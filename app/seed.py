@@ -174,6 +174,46 @@ def _seed_demo(db: Session) -> None:
     log_activity(db, "system", "system.seed", "Demo data seeded", "info")
 
 
+def _cleanup_legacy_demo(db: Session) -> None:
+    """Remove untouched placeholder channels shipped by old releases.
+
+    A row is only removed when its exact demo identity still matches and it has
+    never received a credential, so a channel that an operator configured is
+    never touched.
+    """
+    if os.environ.get("NEXA_SEED_DEMO") == "1":
+        return
+    placeholders = {
+        ("instagram", "ARST Brand", "@arst.brand"),
+        ("telegram", "ARST Channel", "@nexa_channel"),
+        ("whatsapp", "ARST Support", "+49 170 0000000"),
+    }
+    removed = []
+    removed_rules = []
+    for account in db.query(Account).all():
+        identity = (account.platform, account.title, account.handle)
+        if identity in placeholders and not account.access_token and not account.bridge_token:
+            removed.append(f"{account.platform}#{account.id}")
+            db.delete(account)
+    for rule in db.query(Automation).filter(Automation.account_id.is_(None), Automation.hits == 0).all():
+        if rule.name in {"قیمت و پکیج", "خوش‌آمدگویی"}:
+            removed_rules.append(rule.name)
+            db.delete(rule)
+    if removed or removed_rules:
+        detail = []
+        if removed:
+            detail.append(f"channels: {', '.join(removed)}")
+        if removed_rules:
+            detail.append(f"rules: {', '.join(removed_rules)}")
+        db.add(ActivityLog(
+            actor="system",
+            action="system.demo_cleanup",
+            detail=f"Removed untouched legacy demo records ({'; '.join(detail)})",
+            level="info",
+        ))
+        db.commit()
+
+
 def init_db() -> None:
     ensure_schema()
     from .db import bootstrap_lock
@@ -181,4 +221,6 @@ def init_db() -> None:
     with bootstrap_lock():
         with SessionLocal() as db:
             _ensure_owner(db)
-            _seed_demo(db)
+            _cleanup_legacy_demo(db)
+            if os.environ.get("NEXA_SEED_DEMO") == "1":
+                _seed_demo(db)

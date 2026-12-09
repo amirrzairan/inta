@@ -9,7 +9,7 @@ const NX = {
   accent: localStorage.getItem('nexa.accent') || 'indigo',
   user: null,
   token: localStorage.getItem('nexa.token') || null,
-  route: window.location.hash || '#hub',
+  route: window.location.hash || '#start',
   state: {}
 };
 
@@ -18,7 +18,7 @@ const NX = {
 /* ------------------------------------------------------------------ */
 const I18N = {
   fa: {
-    dashboard: 'داشبورد', hub: 'هاب عملیات', inbox: 'صندوق پیام', accounts: 'کانال‌ها', studio: 'استودیو',
+    start: 'شروع سریع', dashboard: 'داشبورد', hub: 'هاب عملیات', inbox: 'صندوق پیام', accounts: 'کانال‌ها', studio: 'استودیو',
     schedule: 'زمان‌بندی', automations: 'اتوماسیون', analytics: 'تحلیل', team: 'تیم',
     settings: 'تنظیمات', 'site-builder': 'صفحه‌ساز سایت', profile: 'پروفایل من', login: 'ورود', email: 'ایمیل', password: 'رمز عبور',
     login_btn: 'ورود به پنل', invite_btn: 'دعوت کاربر', reply: 'پاسخ شما…', send: 'ارسال',
@@ -68,7 +68,7 @@ const I18N = {
     quick_replies: 'پاسخ‌های سریع', no_buttons: 'بدون دکمه', buttons_sent: 'دکمه‌های این پیام',
   },
   en: {
-    dashboard: 'Dashboard', hub: 'Operations Hub', inbox: 'Inbox', accounts: 'Channels', studio: 'Studio',
+    start: 'Quick start', dashboard: 'Dashboard', hub: 'Operations Hub', inbox: 'Inbox', accounts: 'Channels', studio: 'Studio',
     schedule: 'Schedule', automations: 'Automations', analytics: 'Analytics', team: 'Team',
     settings: 'Settings', 'site-builder': 'Site builder', profile: 'My Profile', login: 'Sign in', email: 'Email', password: 'Password',
     login_btn: 'Sign in to panel', invite_btn: 'Invite user', reply: 'Your reply…', send: 'Send',
@@ -209,6 +209,17 @@ const LOGO = `<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"
 /* ------------------------------------------------------------------ */
 /* API wrapper with 401 handling                                      */
 /* ------------------------------------------------------------------ */
+function apiErrorMessage(data, fallback) {
+  const detail = data?.detail;
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail.map(item => item?.msg || item?.message || '').filter(Boolean);
+    if (messages.length) return messages.join(' · ');
+  }
+  if (detail && typeof detail === 'object') return detail.message || fallback;
+  return fallback;
+}
+
 async function api(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
   const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
@@ -225,7 +236,7 @@ async function api(path, opts = {}) {
     if (opts.skipAuthHandler) {
       let data = null;
       try { data = await res.json(); } catch { data = {}; }
-      throw new Error(data.detail || 'Invalid credentials');
+      throw new Error(apiErrorMessage(data, 'Invalid credentials'));
     }
     localStorage.removeItem('nexa.token');
     NX.token = null;
@@ -234,7 +245,7 @@ async function api(path, opts = {}) {
   }
   let data = null;
   try { data = await res.json(); } catch { data = {}; }
-  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(apiErrorMessage(data, `HTTP ${res.status}`));
   return data;
 }
 
