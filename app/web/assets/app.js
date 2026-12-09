@@ -1,19 +1,38 @@
 /* App shell: sidebar nav · topbar · router · login · palette · boot */
 'use strict';
 
-const LOGIN_PREFILL_EMAIL = 'amirrza2000@yahoo.com';
+const LOGIN_PREFILL_EMAIL = '';
 
 /* ---------------- Shell ---------------- */
 const NAV_GROUPS = [
   { id: 'overview', labelKey: 'overview' },
   { id: 'operations', labelKey: 'operations' },
   { id: 'content', labelKey: 'content' },
-  { id: 'growth', labelKey: 'growth' },
   { id: 'system', labelKey: 'system' }
 ];
 
 function currentRoute() {
   return ROUTES.find(r => r.hash === NX.route) || ROUTES[0];
+}
+
+function routeDescription(route) {
+  const fa = NX.lang === 'fa';
+  const descriptions = {
+    '#start': fa ? 'راه‌اندازی مرحله‌ای کانال‌ها' : 'Guided channel setup',
+    '#dashboard': fa ? 'خلاصهٔ وضعیت و عملکرد' : 'Performance at a glance',
+    '#hub': fa ? 'کارهای امروز در یک نما' : 'Today’s operations in one view',
+    '#inbox': fa ? 'گفتگوها و پاسخ‌گویی تیم' : 'Team conversations and replies',
+    '#accounts': fa ? 'اتصال و سلامت پیام‌رسان‌ها' : 'Channel setup and health',
+    '#studio': fa ? 'ساخت و انتشار محتوای جدید' : 'Create and publish content',
+    '#schedule': fa ? 'تقویم و صف انتشار' : 'Calendar and publishing queue',
+    '#automations': fa ? 'پاسخ‌ها و جریان‌های خودکار' : 'Automated replies and flows',
+    '#analytics': fa ? 'تحلیل روند و خروجی داده' : 'Trends and data exports',
+    '#team': fa ? 'اعضا، نقش‌ها و دسترسی' : 'Members, roles and access',
+    '#site-builder': fa ? 'ویرایش سایت عمومی' : 'Edit the public website',
+    '#settings': fa ? 'تنظیمات فنی فضای کاری' : 'Workspace configuration',
+    '#profile': fa ? 'حساب و ظاهر پنل' : 'Account and appearance',
+  };
+  return descriptions[route.hash] || '';
 }
 
 function renderShell() {
@@ -40,9 +59,9 @@ function renderShell() {
           <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="${esc(t('cancel'))}">${icon('x', 18)}</button>
         </div>
         <nav class="sidebar-nav">${navHtml}</nav>
-        <div class="sidebar-status">
-          <div class="sidebar-status-row"><span class="status-dot ok"></span><span>${esc(t('api_status'))}</span><span class="sidebar-status-value">${esc(t('operational'))}</span></div>
-          <div class="sidebar-status-row"><span class="status-dot ok"></span><span>SQLite</span><span class="sidebar-status-value mono">data/nexa.db</span></div>
+        <div class="sidebar-quick">
+          <button type="button" onclick="navigate('#start')">${icon('telegram', 17)}<span><b>${NX.lang === 'fa' ? 'اتصال تلگرام' : 'Connect Telegram'}</b><small>${NX.lang === 'fa' ? 'راه‌اندازی مرحله‌ای' : 'Guided setup'}</small></span>${icon('chevron_left', 14)}</button>
+          <div><a href="/v2/">${icon('spark', 14)} Aurora</a><a href="/">${icon('external', 14)} ${NX.lang === 'fa' ? 'سایت' : 'Website'}</a></div>
         </div>
         <div class="sidebar-user">
           ${avatarHtml(user.name || user.email, user.avatar_color, 38)}
@@ -55,12 +74,10 @@ function renderShell() {
         <header class="topbar">
           <div class="topbar-start">
             <button class="icon-btn sidebar-toggle" id="sidebar-toggle" aria-label="Menu">${icon('menu', 20)}</button>
-            <nav class="breadcrumb" aria-label="Breadcrumb"><span class="crumb">ARST</span><span class="crumb-sep">${icon('chevron_left', 14)}</span><span class="crumb current">${esc(t(current.icon === 'profile' ? 'profile' : current.hash.slice(1)))}</span></nav>
+            <div class="page-context"><b>${esc(t(current.icon === 'profile' ? 'profile' : current.hash.slice(1)))}</b><small>${esc(routeDescription(current))}</small></div>
           </div>
           <div class="topbar-end">
             <button class="topbar-search" id="topbar-search" aria-label="${esc(t('search'))}">${icon('search', 15)}<span>${esc(t('search'))}…</span><kbd>Ctrl K</kbd></button>
-            <span class="env-pill" title="${esc(t('production'))}"><span class="status-dot ok"></span>${esc(t('production'))}</span>
-            <a class="icon-btn" href="/v2/" title="${NX.lang === 'fa' ? 'کابین جدید (UI 2.0)' : 'New cockpit (UI 2.0)'}" style="width:auto;padding:0 .6rem;gap:.35rem;font-size:.72rem;font-weight:700;text-decoration:none;color:var(--primary)">${icon('spark', 15)}<span>UI 2.0</span></a>
             <button class="icon-btn" id="lang-btn" title="FA/EN">${icon('globe', 18)}</button>
             <button class="icon-btn" id="theme-btn" title="${esc(t('theme'))}">${icon(NX.theme === 'dark' ? 'sun' : 'moon', 18)}</button>
             <button class="icon-btn bell" id="bell-btn" aria-label="${esc(t('notifications'))}">${icon('bell', 18)}<span class="bell-dot hidden" id="bell-dot"></span></button>
@@ -72,7 +89,7 @@ function renderShell() {
           </div>
         </header>
         <main class="page" id="page-content" tabindex="-1"></main>
-        <footer class="statusbar"><span class="statusbar-item">${icon('shield', 12)} ARST v${APP_VERSION}</span><span class="statusbar-sep">·</span><span class="statusbar-item">${esc(t('api_status'))}: <strong>${esc(t('operational'))}</strong></span><span class="statusbar-sep">·</span><span class="statusbar-item">insta.amirrezasalehi.ir · کاری از امیررضا صالحی</span><span class="statusbar-item statusbar-kbd"><kbd>Ctrl</kbd> <kbd>K</kbd></span><span class="statusbar-item statusbar-end mono" id="statusbar-clock"></span></footer>
+        <footer class="statusbar"><span class="statusbar-item"><span class="status-dot ok"></span>${NX.lang === 'fa' ? 'سرویس در دسترس' : 'Service available'}</span><span class="statusbar-sep">·</span><span class="statusbar-item">ARST v${APP_VERSION}</span><span class="statusbar-item statusbar-kbd"><kbd>Ctrl</kbd> <kbd>K</kbd></span><span class="statusbar-item statusbar-end mono" id="statusbar-clock"></span></footer>
       </div>
     </div>`;
 
@@ -121,7 +138,8 @@ function route() {
   void content.offsetWidth;
   content.classList.add('fade-in');
   document.querySelectorAll('[data-nav]').forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-nav') === route.hash));
-  document.querySelector('.breadcrumb .current')?.replaceChildren(document.createTextNode(t(route.icon === 'profile' ? 'profile' : route.hash.slice(1))));
+  const pageContext = document.querySelector('.page-context');
+  if (pageContext) pageContext.innerHTML = `<b>${esc(t(route.icon === 'profile' ? 'profile' : route.hash.slice(1)))}</b><small>${esc(routeDescription(route))}</small>`;
   if (typeof route.after === 'function') route.after();
   if (typeof route.load === 'function') { try { route.load(); } catch (err) { console.error(err); } }
   wirePageForms(content);
@@ -244,7 +262,7 @@ function renderLogin() {
         <div class="lb-bottom">
           <div class="lb-badge">${icon('spark', 14)} ARST v${APP_VERSION} · insta.amirrezasalehi.ir</div>
           <h1 class="lb-headline">${NX.lang === 'fa' ? 'همهٔ عملیات شبکه‌های اجتماعی، در یک مرکز فرماندهی' : 'All your social operations in one command center'}</h1>
-          <div class="auth-chips"><span class="auth-chip" style="animation-delay:.1s">${icon('trending_up', 13)} Reach +38%</span><span class="auth-chip" style="animation-delay:.25s">${icon('message', 13)} ${NX.lang === 'fa' ? 'پاسخ‌گویی سریع' : 'Fast replies'}</span><span class="auth-chip" style="animation-delay:.4s">${icon('zap', 13)} ${NX.lang === 'fa' ? 'اتوماسیون هوشمند' : 'Smart automation'}</span></div>
+          <div class="auth-chips"><span class="auth-chip" style="animation-delay:.1s">${icon('telegram', 13)} Telegram</span><span class="auth-chip" style="animation-delay:.25s">${icon('message', 13)} ${NX.lang === 'fa' ? 'پاسخ‌گویی یکپارچه' : 'Unified replies'}</span><span class="auth-chip" style="animation-delay:.4s">${icon('shield', 13)} ${NX.lang === 'fa' ? 'اتصال امن' : 'Secure connection'}</span></div>
           <ul class="lb-points">
             <li>${icon('check_circle', 17)} ${NX.lang === 'fa' ? 'صندوق یکپارچه پیام با اتوماسیون هوشمند' : 'Unified inbox with smart automation'}</li>
             <li>${icon('check_circle', 17)} ${NX.lang === 'fa' ? 'انتشار زمان‌بندی‌شده و استودیو تولید محتوا' : 'Scheduled publishing and content studio'}</li>
@@ -264,8 +282,8 @@ function renderLogin() {
             <p class="login-error" id="login-error" role="alert"></p>
             <div class="login-hint hidden" id="login-hint" role="note">
               ${NX.lang === 'fa'
-                ? 'اگر رمز را فراموش کرده‌اید، روی سرور اجرا کنید:<br><code>sudo /opt/nexa/scripts/reset-admin.sh ' + LOGIN_PREFILL_EMAIL + '</code>'
-                : 'Forgot the password? Run on the server:<br><code>sudo /opt/nexa/scripts/reset-admin.sh ' + LOGIN_PREFILL_EMAIL + '</code>'}
+                ? 'اگر رمز را فراموش کرده‌اید، روی سرور و با ایمیل مدیر اجرا کنید:<br><code>sudo /opt/nexa/scripts/reset-admin.sh &lt;admin-email&gt;</code>'
+                : 'Forgot the password? Run this on the server with the owner email:<br><code>sudo /opt/nexa/scripts/reset-admin.sh &lt;admin-email&gt;</code>'}
             </div>
           </form>
           <p class="auth-switch"><button class="link-btn" id="to-register">${esc(t('no_account'))}</button></p>
@@ -382,7 +400,7 @@ function openCommandPalette() {
   const renderMatches = q => {
     const query = q.trim().toLowerCase();
     const isStaff = ['owner', 'admin'].includes(NX.user?.role);
-    const matches = ROUTES.filter(r => (!r.adminOnly || isStaff) && (!query || t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)).toLowerCase().includes(query) || r.hash.includes(query)));
+    const matches = ROUTES.filter(r => !r.hidden && (!r.adminOnly || isStaff) && (!query || t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)).toLowerCase().includes(query) || r.hash.includes(query)));
     list.innerHTML = matches.map(r => `<button class="palette-item" data-hash="${r.hash}">${icon(r.icon, 17)}<span>${esc(t(r.icon === 'profile' ? 'profile' : r.hash.slice(1)))}</span><kbd>${esc(r.hash)}</kbd></button>`).join('') || `<div class="muted palette-empty">${esc(t('no_data'))}</div>`;
     list.querySelectorAll('.palette-item').forEach(btn => btn.addEventListener('click', () => { el.remove(); navigate(btn.dataset.hash); }));
   };
@@ -409,7 +427,7 @@ function boot() {
 window.addEventListener('hashchange', () => {
   if (window.location.hash === '#register') { renderRegisterPage(); return; }
   if (!document.getElementById('page-content') && !NX.token) { renderLogin(); return; }
-  NX.route = window.location.hash || '#hub';
+  NX.route = window.location.hash || '#start';
   if (document.getElementById('page-content')) route();
 });
 document.addEventListener('visibilitychange', () => {

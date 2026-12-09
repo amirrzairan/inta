@@ -4,8 +4,8 @@ The classic SPA talks to many small endpoints; the cockpit renderer wants a
 single, cheap snapshot. This router reads the *same* SQLite database, so the
 new UI is never a fork of the data — only of the presentation.
 
-Unauthorized requests get a 401 and the frontend falls back to its bundled
-demo dataset (so UI 2.0 can be reviewed without signing in).
+Unauthorized requests get a 401. The frontend never fabricates operational
+records; operators must sign in to view the live workspace.
 """
 from __future__ import annotations
 
@@ -72,6 +72,11 @@ def state(claims: dict = Depends(current_claims)):
         posts = db.query(Post).order_by(Post.created_at.desc()).limit(60).all()
 
         rules = db.query(Automation).order_by(Automation.created_at.desc()).all()
+        team = (
+            db.query(User).order_by(User.created_at.asc()).all()
+            if claims.get("role") in {"owner", "admin"}
+            else ([user] if user else [])
+        )
 
         # Metrics summed per day (days are "YYYY-MM-DD" strings)
         metrics_rows = db.query(Metric).all()
@@ -102,6 +107,7 @@ def state(claims: dict = Depends(current_claims)):
             "demo": False,
             "generated_at": utcnow().isoformat(),
             "user": {
+                "id": user.id if user else int(claims.get("sub") or 0),
                 "name": (user.name if user else "") or claims.get("email", ""),
                 "email": claims.get("email", ""),
                 "role": claims.get("role", "member"),
@@ -180,6 +186,17 @@ def state(claims: dict = Depends(current_claims)):
                     "ai": bool(r.ai_enabled),
                 }
                 for r in rules
+            ],
+            "team": [
+                {
+                    "id": member.id,
+                    "name": member.name or member.email,
+                    "email": member.email,
+                    "role": member.role,
+                    "active": bool(member.is_active),
+                    "color": member.avatar_color or "#6366f1",
+                }
+                for member in team
             ],
             "metrics": metrics,
             "activity": [

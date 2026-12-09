@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html as html_lib
+import json
 import os
 import re
 from contextlib import asynccontextmanager
@@ -99,7 +100,7 @@ async def lifespan(app: FastAPI):
     app.state.scheduler = scheduler
     app.state.meta_secret = os.environ.get("META_WEBHOOK_SECRET", "")
     if not app.state.meta_secret:
-        print("[webhooks] META_WEBHOOK_SECRET not set — Meta webhook signature verification is DISABLED (demo mode). Set it in .env for production.")
+        print("[webhooks] META_WEBHOOK_SECRET not set — Meta inbound webhooks are disabled until it is configured.")
     yield
     # Shutdown
     stop_scheduler()
@@ -348,26 +349,43 @@ app.include_router(site_router)
 
 
 # Webhook endpoints
-@app.post("/api/webhooks/telegram/{token}")
-async def webhook_telegram(token: str, request: Request):
-    # Verify Telegram's secret token (X-Telegram-Bot-Api-Secret-Token header).
-    import os
+@app.post("/api/webhooks/telegram/{account_id}")
+async def webhook_telegram(account_id: int, request: Request):
+    """Route each Telegram update to its own bot and verify Telegram's secret header."""
+    import hmac as _hmac
 
-    expected = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
-    if expected:
-        provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "") or token
-        import hmac as _hmac
-
-        if not _hmac.compare_digest(provided, expected):
-            raise HTTPException(status_code=403, detail="Invalid secret token")
-    payload = await request.json()
-    from .db import SessionLocal, Account
+    from .db import Account, SessionLocal
 
     db = SessionLocal()
-    account = db.query(Account).filter(Account.platform == "telegram").first()
-    db.close()
-    if not account:
-        raise HTTPException(status_code=404, detail="Account not found")
+    try:
+        account = db.get(Account, account_id)
+        if not account or account.platform != "telegram":
+            raise HTTPException(status_code=404, detail="Telegram account not found")
+        expected = str((account.meta or {}).get("webhook_secret") or "")
+        if not expected:
+            raise HTTPException(status_code=503, detail="Telegram webhook secret is not configured")
+        provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not provided or not _hmac.compare_digest(provided, expected):
+            raise HTTPException(status_code=403, detail="Invalid Telegram webhook signature")
+        content_length = request.headers.get("content-length", "")
+        if content_length.isdigit() and int(content_length) > 1_000_000:
+            raise HTTPException(status_code=413, detail="Telegram update is too large")
+        chunks = []
+        body_size = 0
+        async for chunk in request.stream():
+            body_size += len(chunk)
+            if body_size > 1_000_000:
+                raise HTTPException(status_code=413, detail="Telegram update is too large")
+            chunks.append(chunk)
+        try:
+            payload = json.loads(b"".join(chunks))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise HTTPException(status_code=400, detail="Invalid Telegram update JSON") from exc
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="Invalid Telegram update payload")
+        db.expunge(account)
+    finally:
+        db.close()
     return await run_in_threadpool(handle_telegram, request, account, payload)
 
 
@@ -389,6 +407,8 @@ async def webhook_meta_verify(request: Request):
 
 @app.post("/api/webhooks/meta")
 async def webhook_meta(request: Request):
+    if not getattr(request.app.state, "meta_secret", ""):
+        raise HTTPException(status_code=503, detail="META_WEBHOOK_SECRET is not configured")
     signature = request.headers.get("X-Hub-Signature-256", "")
     payload = await request.body()
     if not verify_meta_signature(request, payload, signature):
@@ -418,7 +438,7 @@ async def webhook_meta(request: Request):
 
 @app.post("/api/webhooks/slack")
 async def webhook_slack(request: Request):
-    """Slack Events API: url_verification challenge + message events (HMAC-verified when SLACK_SIGNING_SECRET is set).
+    """Slack Events API: URL verification, events and interactions with mandatory HMAC verification.
 
     Also accepts Interactivity payloads (button clicks) when the app registers this URL
     as its Interactivity Request URL — Slack posts them form-encoded as ``payload={json}``.
@@ -428,18 +448,19 @@ async def webhook_slack(request: Request):
 
     payload_bytes = await request.body()
     content_type = request.headers.get("content-type", "")
+    secret = os.environ.get("SLACK_SIGNING_SECRET", "")
+    if not secret:
+        raise HTTPException(status_code=503, detail="SLACK_SIGNING_SECRET is not configured")
+    timestamp = request.headers.get("X-Slack-Request-Timestamp", "")
+    signature = request.headers.get("X-Slack-Signature", "")
+    if not verify_slack_signature(secret, timestamp, payload_bytes, signature):
+        raise HTTPException(status_code=403, detail="Invalid Slack signature")
 
     # --- Interactivity (button clicks) arrives form-encoded ---
     if content_type.startswith("application/x-www-form-urlencoded"):
         import json as _json
         from urllib.parse import parse_qs
 
-        secret = os.environ.get("SLACK_SIGNING_SECRET", "")
-        if secret:
-            ts = request.headers.get("X-Slack-Request-Timestamp", "")
-            sig = request.headers.get("X-Slack-Signature", "")
-            if not verify_slack_signature(secret, ts, payload_bytes, sig):
-                raise HTTPException(status_code=403, detail="Invalid Slack signature")
         raw = parse_qs(payload_bytes.decode("utf-8", errors="replace")).get("payload", [""])[0]
         try:
             interactive = _json.loads(raw)
@@ -475,13 +496,6 @@ async def webhook_slack(request: Request):
     # One-time URL verification handshake
     if data.get("type") == "url_verification":
         return PlainTextResponse(str(data.get("challenge", "")))
-
-    secret = os.environ.get("SLACK_SIGNING_SECRET", "")
-    if secret:
-        ts = request.headers.get("X-Slack-Request-Timestamp", "")
-        sig = request.headers.get("X-Slack-Signature", "")
-        if not verify_slack_signature(secret, ts, payload_bytes, sig):
-            raise HTTPException(status_code=403, detail="Invalid Slack signature")
 
     if data.get("type") != "event_callback":
         return {"ok": True}

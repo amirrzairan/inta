@@ -1,34 +1,330 @@
-"""Accounts API: CRUD channels, webhook registration, connectivity test."""
+"""Channel accounts API: validated setup, lifecycle and connectivity diagnostics."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.orm import Session
+import secrets
+from urllib.parse import urlparse
 
-from .config import current_claims, encrypt, decrypt
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field, ValidationError, field_validator
+
+from .config import BASE_URL, current_claims, decrypt, encrypt
 from .connectors import for_account
-from .db import Account, SessionLocal
+from .db import Account, SessionLocal, utcnow
 from .seed import log_activity
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
+PLATFORMS = {"instagram", "whatsapp", "telegram", "facebook", "discord", "slack", "bale", "rubika", "eitaa", "soroush"}
+BRIDGE_PLATFORMS = {"bale", "rubika", "eitaa", "soroush"}
+TELEGRAM_API = "https://api.telegram.org/bot"
+
+
+class SendTestPayload(BaseModel):
+    to: str = Field(default="", max_length=255)
+    text: str = Field(min_length=1, max_length=500)
+
+    @field_validator("to")
+    @classmethod
+    def clean_destination(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("text")
+    @classmethod
+    def clean_message(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Test message cannot be empty")
+        return value
+
+
+class TelegramConnectPayload(BaseModel):
+    bot_token: str = Field(min_length=25, max_length=300)
+    title: str = Field(default="", max_length=160)
+    default_chat_id: str = Field(default="", max_length=255)
+
+    @field_validator("bot_token")
+    @classmethod
+    def validate_token_shape(cls, value: str) -> str:
+        value = value.strip()
+        parts = value.split(":", 1)
+        if len(parts) != 2 or not parts[0].isdigit() or len(parts[1]) < 20:
+            raise ValueError("Telegram bot token format is invalid")
+        if not all(ch.isalnum() or ch in "_-" for ch in parts[1]):
+            raise ValueError("Telegram bot token format is invalid")
+        return value
+
+    @field_validator("title", "default_chat_id")
+    @classmethod
+    def clean_text(cls, value: str) -> str:
+        return value.strip()
+
+
+def _require_admin(claims: dict) -> None:
+    if claims.get("role") not in {"owner", "admin"}:
+        raise HTTPException(status_code=403, detail="Channel management requires owner or admin access")
+
+
+def _safe_meta(meta: dict | None) -> dict:
+    """Never return values whose names imply credentials."""
+    return {
+        key: value
+        for key, value in (meta or {}).items()
+        if not any(word in key.lower() for word in ("secret", "token", "password", "key"))
+    }
+
+
+def _account_dict(account: Account) -> dict:
+    return {
+        "id": account.id,
+        "platform": account.platform,
+        "mode": account.mode,
+        "title": account.title,
+        "handle": account.handle,
+        "external_id": account.external_id,
+        "status": account.status,
+        "followers": account.followers,
+        "created_at": account.created_at.isoformat(),
+        "meta": _safe_meta(account.meta),
+        "bridge_url": account.bridge_url,
+        "has_access_token": bool(account.access_token),
+        "has_bridge_token": bool(account.bridge_token),
+    }
+
+
+def _telegram_detail(value: object, token: str) -> str:
+    """Keep diagnostics useful without ever echoing a bot credential."""
+    detail = str(value or "Telegram API request failed")[:500]
+    if token:
+        detail = detail.replace(token, "[redacted]")
+    return detail[:300]
+
+
+def _telegram_call(token: str, method: str, payload: dict | None = None) -> tuple[bool, dict, str]:
+    try:
+        if payload is None:
+            response = httpx.get(f"{TELEGRAM_API}{token}/{method}", timeout=12)
+        else:
+            response = httpx.post(f"{TELEGRAM_API}{token}/{method}", json=payload, timeout=15)
+        try:
+            data = response.json()
+        except Exception:
+            data = {}
+        ok = response.status_code < 300 and data.get("ok") is True
+        detail = "OK" if ok else _telegram_detail(data.get("description"), token)
+        return ok, data, detail
+    except Exception as exc:  # noqa: BLE001 - convert network failures to stable diagnostics
+        return False, {}, _telegram_detail(exc, token)
+
+
+def _public_https_base_url() -> bool:
+    parsed = urlparse(BASE_URL)
+    return bool(
+        parsed.scheme == "https"
+        and parsed.hostname
+        and parsed.hostname.lower() not in {"localhost", "127.0.0.1", "::1"}
+    )
+
+
+def _telegram_webhook_url(account_id: int) -> str:
+    return f"{BASE_URL}/api/webhooks/telegram/{account_id}" if BASE_URL else ""
+
+
+def _register_telegram_webhook(account: Account) -> dict:
+    """Register inbound delivery and return a UI-safe status document."""
+    token = decrypt(account.access_token) or ""
+    meta = dict(account.meta or {})
+    if not token:
+        meta["webhook_status"] = "missing_token"
+        account.meta = meta
+        account.status = "error"
+        return {"ok": False, "code": "missing_token", "detail": "Telegram bot token is missing", "url": ""}
+    if not _public_https_base_url():
+        meta["webhook_status"] = "needs_base_url"
+        account.meta = meta
+        account.status = "pending"
+        return {
+            "ok": False,
+            "code": "needs_base_url",
+            "detail": "BASE_URL must be a public HTTPS address before Telegram inbound messages can be enabled",
+            "url": "",
+        }
+    secret = meta.get("webhook_secret") or secrets.token_urlsafe(32)
+    url = _telegram_webhook_url(account.id)
+    ok, _data, detail = _telegram_call(token, "setWebhook", {
+        "url": url,
+        "secret_token": secret,
+        "drop_pending_updates": False,
+        "allowed_updates": ["message", "edited_message", "callback_query"],
+    })
+    meta["webhook_secret"] = secret
+    meta["webhook_status"] = "active" if ok else "error"
+    meta["webhook_url"] = url if ok else ""
+    account.meta = meta
+    account.status = "connected" if ok else "error"
+    return {"ok": ok, "code": "active" if ok else "telegram_error", "detail": detail, "url": url if ok else ""}
+
+
+def _telegram_status(account: Account, *, refresh: bool = True) -> dict:
+    token = decrypt(account.access_token) or ""
+    if not token:
+        account.status = "error"
+        return {"ok": False, "code": "missing_token", "detail": "Telegram bot token is missing"}
+    bot_ok, bot_data, bot_detail = _telegram_call(token, "getMe")
+    if not bot_ok:
+        account.status = "error"
+        return {"ok": False, "code": "invalid_token", "detail": bot_detail}
+    bot = bot_data.get("result") or {}
+    hook_ok, hook_data, hook_detail = _telegram_call(token, "getWebhookInfo") if refresh else (False, {}, "")
+    hook = hook_data.get("result") or {}
+    expected_url = _telegram_webhook_url(account.id)
+    active = bool(hook_ok and expected_url and hook.get("url") == expected_url and not hook.get("last_error_message"))
+    meta = dict(account.meta or {})
+    meta.update({"bot_id": str(bot.get("id") or ""), "bot_username": bot.get("username") or "", "webhook_status": "active" if active else meta.get("webhook_status", "pending")})
+    account.meta = meta
+    account.status = "connected" if active else ("pending" if bot_ok else "error")
+    return {
+        "ok": bot_ok,
+        "code": "ready" if active else ("outbound_only" if bot_ok else "invalid_token"),
+        "detail": "Telegram bot and webhook are ready" if active else (hook_detail if not hook_ok else "Bot is valid; inbound webhook is not active"),
+        "bot": {"id": bot.get("id"), "username": bot.get("username"), "first_name": bot.get("first_name")},
+        "webhook": {
+            "active": active,
+            "url": hook.get("url") or "",
+            "pending_updates": hook.get("pending_update_count") or 0,
+            "last_error": hook.get("last_error_message") or "",
+        },
+    }
+
+
+def _connect_telegram(payload: TelegramConnectPayload, claims: dict) -> dict:
+    bot_ok, bot_data, detail = _telegram_call(payload.bot_token, "getMe")
+    if not bot_ok:
+        raise HTTPException(status_code=422, detail=f"Telegram token could not be verified: {detail}")
+    bot = bot_data.get("result") or {}
+    bot_id = str(bot.get("id") or "")
+    username = str(bot.get("username") or "")
+    db = SessionLocal()
+    try:
+        duplicate = next((row for row in db.query(Account).filter(Account.platform == "telegram").all() if str((row.meta or {}).get("bot_id") or "") == bot_id), None)
+        if duplicate:
+            raise HTTPException(status_code=409, detail="This Telegram bot is already connected")
+        account = Account(
+            platform="telegram",
+            mode="official",
+            title=payload.title or bot.get("first_name") or (f"@{username}" if username else "Telegram Bot"),
+            handle=f"@{username}" if username else "",
+            external_id=payload.default_chat_id,
+            access_token=encrypt(payload.bot_token),
+            meta={"bot_id": bot_id, "bot_username": username, "webhook_status": "pending"},
+            status="pending",
+            followers=0,
+        )
+        db.add(account)
+        db.commit()
+        db.refresh(account)
+        webhook = _register_telegram_webhook(account)
+        db.commit()
+        db.refresh(account)
+        log_activity(
+            db,
+            claims["email"],
+            "account.telegram_connect",
+            f"Telegram bot @{username or bot_id} · webhook={webhook['code']}",
+            "success" if webhook["ok"] else "warning",
+        )
+        return {
+            "ok": True,
+            "account": _account_dict(account),
+            "telegram": {
+                "bot": {"id": bot.get("id"), "username": username, "first_name": bot.get("first_name")},
+                "webhook": webhook,
+            },
+        }
+    finally:
+        db.close()
+
+
+@router.post("/telegram/inspect")
+def inspect_telegram(payload: TelegramConnectPayload, claims: dict = Depends(current_claims)):
+    """Verify a token for the setup wizard without persisting the credential."""
+    _require_admin(claims)
+    ok, data, detail = _telegram_call(payload.bot_token, "getMe")
+    if not ok:
+        raise HTTPException(status_code=422, detail=f"Telegram token could not be verified: {detail}")
+    bot = data.get("result") or {}
+    return {
+        "ok": True,
+        "bot": {
+            "id": bot.get("id"),
+            "username": bot.get("username"),
+            "first_name": bot.get("first_name"),
+            "can_join_groups": bool(bot.get("can_join_groups")),
+            "supports_inline_queries": bool(bot.get("supports_inline_queries")),
+        },
+        "webhook_ready": _public_https_base_url(),
+    }
+
+
+@router.post("/telegram/connect", status_code=status.HTTP_201_CREATED)
+def connect_telegram(payload: TelegramConnectPayload, claims: dict = Depends(current_claims)):
+    """Verify a bot token, persist it encrypted and configure inbound delivery."""
+    _require_admin(claims)
+    return _connect_telegram(payload, claims)
+
+
+@router.get("/{account_id}/telegram/status")
+def telegram_status(account_id: int, claims: dict = Depends(current_claims)):
+    _require_admin(claims)
+    db = SessionLocal()
+    try:
+        account = db.get(Account, account_id)
+        if not account or account.platform != "telegram":
+            raise HTTPException(status_code=404, detail="Telegram account not found")
+        result = _telegram_status(account)
+        db.commit()
+        return {**result, "account": _account_dict(account)}
+    finally:
+        db.close()
+
+
+@router.post("/{account_id}/telegram/webhook")
+def register_telegram_webhook(account_id: int, claims: dict = Depends(current_claims)):
+    _require_admin(claims)
+    db = SessionLocal()
+    try:
+        account = db.get(Account, account_id)
+        if not account or account.platform != "telegram":
+            raise HTTPException(status_code=404, detail="Telegram account not found")
+        result = _register_telegram_webhook(account)
+        db.commit()
+        log_activity(db, claims["email"], "account.telegram_webhook", f"Telegram #{account.id} · {result['code']}", "success" if result["ok"] else "warning")
+        return {**result, "account": _account_dict(account)}
+    finally:
+        db.close()
+
 
 @router.post("/{account_id}/send-test")
-async def send_test(account_id: int, request: Request, claims: dict = Depends(current_claims)):
-    """Send one test message through the account's connector (verifies the real delivery path)."""
+def send_test(account_id: int, payload: SendTestPayload, claims: dict = Depends(current_claims)):
+    """Send one test message through the real delivery path."""
+    _require_admin(claims)
     db = SessionLocal()
     try:
         account = db.get(Account, account_id)
         if not account:
             raise HTTPException(status_code=404, detail="Account not found")
-        data = await request.json()
-        to = (data.get("to") or "").strip()
-        text = (data.get("text") or "").strip()[:500]
-        if not to or not text:
-            raise HTTPException(status_code=400, detail="Both 'to' and 'text' are required")
-        connector = for_account(account)
-        res = connector.send(to, text)
-        log_activity(db, claims["email"], "account.send_test", f"{account.platform} → {to}: {res.ok}", "success" if res.ok else "warning")
-        return {"ok": res.ok, "detail": res.detail}
+        to = payload.to or (account.external_id or "").strip()
+        if not to:
+            raise HTTPException(status_code=400, detail="A destination is required")
+        result = for_account(account).send(to, payload.text)
+        account.meta = {
+            **(account.meta or {}),
+            "last_test_at": utcnow().isoformat(),
+            "last_test_ok": bool(result.ok),
+        }
+        db.commit()
+        log_activity(db, claims["email"], "account.send_test", f"{account.platform} → {to}: {result.ok}", "success" if result.ok else "warning")
+        return {"ok": result.ok, "detail": result.detail}
     finally:
         db.close()
 
@@ -37,105 +333,177 @@ async def send_test(account_id: int, request: Request, claims: dict = Depends(cu
 def list_accounts(claims: dict = Depends(current_claims)):
     db = SessionLocal()
     try:
-        accounts = db.query(Account).all()
-        return [
-            {
-                "id": a.id, "platform": a.platform, "mode": a.mode, "title": a.title,
-                "handle": a.handle, "external_id": a.external_id, "status": a.status,
-                "followers": a.followers, "created_at": a.created_at.isoformat(),
-                "meta": a.meta, "bridge_url": a.bridge_url,
-                "has_access_token": bool(a.access_token), "has_bridge_token": bool(a.bridge_token),
-            }
-            for a in accounts
-        ]
+        return [_account_dict(account) for account in db.query(Account).order_by(Account.created_at.desc()).all()]
     finally:
         db.close()
 
 
-@router.post("")
+@router.post("", status_code=status.HTTP_201_CREATED)
 async def create_account(request: Request, claims: dict = Depends(current_claims)):
+    _require_admin(claims)
     data = await request.json()
-    platform = data.get("platform", "")
-    mode = data.get("mode", "official")
-    title = data.get("title", "")
-    handle = data.get("handle", "")
-    external_id = data.get("external_id", "")
-    access_token = data.get("access_token", "")
-    bridge_url = data.get("bridge_url", "")
-    bridge_token = data.get("bridge_token", "")
-    meta = data.get("meta", {})
-    if platform not in ("instagram", "whatsapp", "telegram", "facebook", "discord", "slack", "bale", "rubika", "eitaa", "soroush"):
+    platform = str(data.get("platform") or "").strip().lower()
+    if platform not in PLATFORMS:
         raise HTTPException(status_code=400, detail="Invalid platform")
+    if platform == "telegram":
+        try:
+            payload = TelegramConnectPayload(
+                bot_token=data.get("access_token") or "",
+                title=data.get("title") or "",
+                default_chat_id=data.get("external_id") or "",
+            )
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors()[0].get("msg", "Invalid Telegram setup")) from exc
+        return _connect_telegram(payload, claims)
+
+    mode = "bridge" if platform in BRIDGE_PLATFORMS else "official"
+    title = str(data.get("title") or "").strip()
+    external_id = str(data.get("external_id") or "").strip()
+    access_token = str(data.get("access_token") or "").strip()
+    bridge_url = str(data.get("bridge_url") or "").strip()
+    bridge_token = str(data.get("bridge_token") or "").strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="Channel title is required")
+    if mode == "official" and (not access_token or not external_id):
+        raise HTTPException(status_code=422, detail="Access token and channel identifier are required")
+    if mode == "bridge" and (not bridge_url or not bridge_token):
+        raise HTTPException(status_code=422, detail="Bridge URL and bridge token are required")
+    if bridge_url and urlparse(bridge_url).scheme not in {"http", "https"}:
+        raise HTTPException(status_code=422, detail="Bridge URL must use http or https")
+
     db = SessionLocal()
     try:
         account = Account(
-            platform=platform, mode=mode, title=title, handle=handle,
-            external_id=external_id, access_token=encrypt(access_token) if access_token else None,
-            bridge_url=bridge_url, bridge_token=encrypt(bridge_token) if bridge_token else None,
-            meta=meta, status="connected", followers=0
+            platform=platform,
+            mode=mode,
+            title=title,
+            handle=str(data.get("handle") or "").strip(),
+            external_id=external_id,
+            access_token=encrypt(access_token) if access_token else None,
+            bridge_url=bridge_url,
+            bridge_token=encrypt(bridge_token) if bridge_token else None,
+            meta=data.get("meta") if isinstance(data.get("meta"), dict) else {},
+            status="pending",
+            followers=0,
         )
         db.add(account)
         db.commit()
         db.refresh(account)
-        log_activity(db, claims["email"], "account.create", f"{platform} {title}", "success")
-        return {
-            "id": account.id, "platform": account.platform, "mode": account.mode, "title": account.title,
-            "handle": account.handle, "external_id": account.external_id, "status": account.status,
-            "followers": account.followers, "created_at": account.created_at.isoformat(),
-            "meta": account.meta, "bridge_url": account.bridge_url,
-            "has_access_token": bool(account.access_token), "has_bridge_token": bool(account.bridge_token),
-        }
+        result = for_account(account).status()
+        account.status = "connected" if result.ok else "error"
+        db.commit()
+        db.refresh(account)
+        log_activity(db, claims["email"], "account.create", f"{platform} {title} · verified={result.ok}", "success" if result.ok else "warning")
+        return {"ok": result.ok, "detail": result.detail, "account": _account_dict(account)}
     finally:
         db.close()
 
 
 @router.put("/{account_id}")
 async def update_account(account_id: int, request: Request, claims: dict = Depends(current_claims)):
+    _require_admin(claims)
     data = await request.json()
     db = SessionLocal()
+    old_telegram_token = ""
+    new_telegram_token = ""
     try:
         account = db.get(Account, account_id)
         if not account:
             raise HTTPException(status_code=404, detail="Account not found")
         if "title" in data:
-            account.title = (data["title"] or "").strip() or account.title
+            title = str(data["title"] or "").strip()
+            if not title:
+                raise HTTPException(status_code=422, detail="Channel title cannot be empty")
+            account.title = title
         if "handle" in data:
-            account.handle = data["handle"].strip()
+            account.handle = str(data["handle"] or "").strip()
         if "external_id" in data:
-            account.external_id = data["external_id"].strip()
-        # Blank credential fields mean "keep the stored one" — never wipe a
-        # saved token just because the edit form left the field empty.
+            account.external_id = str(data["external_id"] or "").strip()
         if data.get("access_token"):
-            account.access_token = encrypt(data["access_token"].strip())
+            new_token = str(data["access_token"]).strip()
+            if account.platform == "telegram":
+                try:
+                    TelegramConnectPayload(bot_token=new_token)
+                except ValidationError as exc:
+                    raise HTTPException(status_code=422, detail="Telegram bot token format is invalid") from exc
+                ok, bot_data, detail = _telegram_call(new_token, "getMe")
+                if not ok:
+                    raise HTTPException(status_code=422, detail=f"Telegram token could not be verified: {detail}")
+                bot = bot_data.get("result") or {}
+                bot_id = str(bot.get("id") or "")
+                duplicate = next(
+                    (
+                        row for row in db.query(Account).filter(Account.platform == "telegram", Account.id != account.id).all()
+                        if str((row.meta or {}).get("bot_id") or "") == bot_id
+                    ),
+                    None,
+                )
+                if duplicate:
+                    raise HTTPException(status_code=409, detail="This Telegram bot is already connected")
+                old_telegram_token = decrypt(account.access_token) or ""
+                new_telegram_token = new_token
+                account.handle = f"@{bot.get('username')}" if bot.get("username") else account.handle
+                account.meta = {
+                    **(account.meta or {}),
+                    "bot_id": bot_id,
+                    "bot_username": bot.get("username") or "",
+                    "webhook_status": "pending",
+                }
+            account.access_token = encrypt(new_token)
         if "bridge_url" in data:
-            account.bridge_url = data["bridge_url"].strip()
+            bridge_url = str(data["bridge_url"] or "").strip()
+            if bridge_url and urlparse(bridge_url).scheme not in {"http", "https"}:
+                raise HTTPException(status_code=422, detail="Bridge URL must use http or https")
+            account.bridge_url = bridge_url
         if data.get("bridge_token"):
-            account.bridge_token = encrypt(data["bridge_token"].strip())
+            account.bridge_token = encrypt(str(data["bridge_token"]).strip())
         if "meta" in data and isinstance(data["meta"], dict):
-            account.meta = {**(account.meta or {}), **data["meta"]}
+            safe_updates = {
+                key: value
+                for key, value in data["meta"].items()
+                if not any(word in key.lower() for word in ("secret", "token", "password", "key"))
+            }
+            account.meta = {**(account.meta or {}), **safe_updates}
+
+        if account.platform == "telegram" and new_telegram_token:
+            webhook = _register_telegram_webhook(account)
+            if not webhook["ok"] and webhook["code"] != "needs_base_url":
+                db.rollback()
+                raise HTTPException(status_code=422, detail=f"New Telegram token is valid, but webhook setup failed: {webhook['detail']}")
         db.commit()
+        db.refresh(account)
+
+        # Only disable the old bot after the new credential/webhook has safely committed.
+        if old_telegram_token and old_telegram_token != new_telegram_token:
+            cleanup_ok, _cleanup_data, cleanup_detail = _telegram_call(
+                old_telegram_token, "deleteWebhook", {"drop_pending_updates": False}
+            )
+            if not cleanup_ok:
+                meta = dict(account.meta or {})
+                meta["previous_webhook_cleanup"] = cleanup_detail
+                account.meta = meta
+                db.commit()
+
         log_activity(db, claims["email"], "account.update", f"{account.platform} {account.title}", "success")
-        return {
-            "id": account.id, "platform": account.platform, "mode": account.mode, "title": account.title,
-            "handle": account.handle, "external_id": account.external_id, "status": account.status,
-            "followers": account.followers, "created_at": account.created_at.isoformat(),
-            "meta": account.meta, "bridge_url": account.bridge_url,
-            "has_access_token": bool(account.access_token), "has_bridge_token": bool(account.bridge_token),
-        }
+        return _account_dict(account)
     finally:
         db.close()
 
 
 @router.delete("/{account_id}")
 def delete_account(account_id: int, claims: dict = Depends(current_claims)):
+    _require_admin(claims)
     db = SessionLocal()
     try:
         account = db.get(Account, account_id)
         if not account:
             raise HTTPException(status_code=404, detail="Account not found")
+        if account.platform == "telegram" and account.access_token:
+            _telegram_call(decrypt(account.access_token) or "", "deleteWebhook", {"drop_pending_updates": False})
+        platform, title = account.platform, account.title
         db.delete(account)
         db.commit()
-        log_activity(db, claims["email"], "account.delete", f"{account.platform} {account.title}", "success")
+        log_activity(db, claims["email"], "account.delete", f"{platform} {title}", "success")
         return {"ok": True}
     finally:
         db.close()
@@ -143,16 +511,21 @@ def delete_account(account_id: int, claims: dict = Depends(current_claims)):
 
 @router.post("/{account_id}/test")
 def test_connection(account_id: int, claims: dict = Depends(current_claims)):
+    _require_admin(claims)
     db = SessionLocal()
     try:
         account = db.get(Account, account_id)
         if not account:
             raise HTTPException(status_code=404, detail="Account not found")
-        connector = for_account(account)
-        res = connector.status()
-        account.status = "connected" if res.ok else "error"
+        if account.platform == "telegram":
+            result = _telegram_status(account)
+            db.commit()
+            log_activity(db, claims["email"], "account.test", f"telegram {account.title} → {result['code']}", "success" if result["ok"] else "warning")
+            return result
+        connector_result = for_account(account).status()
+        account.status = "connected" if connector_result.ok else "error"
         db.commit()
-        log_activity(db, claims["email"], "account.test", f"{account.platform} {account.title} → {res.ok}", "success" if res.ok else "warning")
-        return {"ok": res.ok, "detail": res.detail, "raw": res.raw}
+        log_activity(db, claims["email"], "account.test", f"{account.platform} {account.title} → {connector_result.ok}", "success" if connector_result.ok else "warning")
+        return {"ok": connector_result.ok, "detail": connector_result.detail, "raw": connector_result.raw}
     finally:
         db.close()

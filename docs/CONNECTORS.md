@@ -6,9 +6,11 @@
 
 ## تلگرام (Telegram) — API رسمی بات
 1. به **@BotFather** پیام دهید و `/newbot` بزنید؛ نام و username بات را انتخاب کنید.
-2. توکن دریافتی (مثل `123456789:AAH…`) را در فیلد **Access Token** بگذارید.
-3. انتشار در کانال: بات را ادمین کانال کنید و `external_id` = شناسهٔ چت کانال (مثل `-100xxxx` یا `@channelusername`).
-4. پیام خصوصی: کاربر بات را `/start` می‌کند؛ پیام‌ها از طریق webhook همان سایت به ARST می‌رسد.
+2. در پنل، «شروع سریع» یا «کانال‌ها ← اتصال تلگرام» را باز کنید و توکن را در Wizard وارد کنید.
+3. ARST با `getMe` توکن و هویت بات را **واقعاً اعتبارسنجی** می‌کند؛ تا قبل از تأیید نهایی چیزی ذخیره نمی‌شود.
+4. در صورت تنظیم `BASE_URL` عمومی HTTPS، ARST وبهوک و secret اختصاصی همان account را خودکار ثبت و سپس با `getWebhookInfo` بررسی می‌کند. بدون HTTPS، بات صادقانه در وضعیت «فقط ارسال خروجی» می‌ماند.
+5. انتشار در کانال: بات را ادمین کانال کنید و مقصد پیش‌فرض را `-100xxxx` یا `@channelusername` بگذارید. برای پیام خصوصی، کاربر ابتدا `/start` می‌زند.
+6. در مرحلهٔ پایانی «ارسال پیام آزمایشی» را بزنید تا تحویل واقعی Bot API بررسی شود. توکن در دیتابیس Fernet-encrypted است و هرگز دوباره در UI نمایش داده نمی‌شود.
 
 ## واتساپ (WhatsApp Business Cloud API)
 1. به **business.facebook.com** بروید و یک Business Portfolio بسازید.
@@ -52,15 +54,15 @@ ARST از طریق Webhook پیام ورودی را ثبت می‌کند، autom
 
 | پلتفرم | مسیر دریافت | نکته |
 |---|---|---|
-| تلگرام | `POST /api/webhooks/telegram/{token}` | `setWebhook` به همین آدرس؛ هدر `X-Telegram-Bot-Api-Secret-Token` اگر `TELEGRAM_WEBHOOK_SECRET` ست باشد |
+| تلگرام | `POST /api/webhooks/telegram/{account_id}` | مسیر اختصاصی account؛ هدر `X-Telegram-Bot-Api-Secret-Token` با secret تصادفی اختصاصی همان بات همیشه اجباری است |
 | اینستاگرام | `POST /api/webhooks/meta` (`object: instagram`) | نیازمند App Review برای `instagram_manage_messages` |
 | واتساپ | `POST /api/webhooks/meta` (`object: whatsapp_business_account`) | توکن System User دائمی |
 | فیسبوک | `POST /api/webhooks/meta` (`object: page`) | توکن صفحه؛ اپ در حالت Live |
-| اسلاک | `POST /api/webhooks/slack` (Events API + `url_verification`) | اگر `SLACK_SIGNING_SECRET` ست باشد، HMAC اجباری است |
+| اسلاک | `POST /api/webhooks/slack` (Events API + `url_verification`) | `SLACK_SIGNING_SECRET` و HMAC معتبر اجباری است؛ endpoint بدون secret پاسخ 503 می‌دهد |
 | دیسکورد | `bridge/discord_relay.py` ← `POST /api/webhooks/relay/{bridge_token}` | آداپتر companion برای Gateway (دیسکورد webhook معمولی ندارد)؛ همان مانیفست‌های DMs/mentions |
 | ایرانی (بله/روبیکا/ایتا/سروش) | `POST /api/webhooks/bridge/{bridge_token}` | از طریق bridge محلی |
 
-امضای Meta (HMAC-SHA256) وقتی `META_WEBHOOK_SECRET` ست باشد اجباری است؛ در نبود آن، وبهوک در حالت demo بدون اعتبارسنجی امضا کار می‌کند و در لاگ هشدار می‌دهد. هیچ secret پیش‌فرضی در کد نیست.
+امضای Meta (`X-Hub-Signature-256`) همیشه بررسی می‌شود و `META_WEBHOOK_SECRET` باید تنظیم باشد؛ در نبود secret، endpoint ورودی پاسخ 503 می‌دهد. هیچ secret پیش‌فرض یا fallback ناامن در کد نیست.
 
 ## مشترکین ربات (auto-subscribers)
 

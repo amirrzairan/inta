@@ -23,8 +23,10 @@ def _get_managed(db: Session, claims: dict, target_id: int) -> User:
     user = db.query(User).filter(User.id == target_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    # Owner can manage anyone; admin can manage members/admins but not owners
+    # Everyone can manage their own profile/password; elevated roles can manage others.
     role = claims.get("role")
+    if str(user.id) == str(claims.get("sub")):
+        return user
     if role == "owner":
         return user
     if role == "admin" and user.role == "owner":
