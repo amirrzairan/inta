@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from .config import DATA_DIR
 from .db import Account, ActivityLog, Automation, Contact, Conversation, Message, Metric, Post, SessionLocal, User, ensure_schema, utcnow
 
 PBKDF2_ITERATIONS = 240_000
@@ -42,9 +43,19 @@ def _ensure_owner(db: Session) -> User:
     owner = db.query(User).filter(User.role == "owner").first()
     if owner:
         return owner
-    email = os.environ.get("ADMIN_EMAIL", "admin@nexa.local")
-    password = os.environ.get("ADMIN_PASSWORD", "ChangeMe123!")
+    email = os.environ.get("ADMIN_EMAIL", "admin@nexa.local").strip().lower()
+    password = os.environ.get("ADMIN_PASSWORD", "").strip()
     name = os.environ.get("ADMIN_NAME", "Owner")
+    if not password:
+        # Never ship a fixed credential. Local/demo first boot gets a random,
+        # data-directory-only handoff file that is excluded from version control.
+        password = secrets.token_urlsafe(24)
+        credential_file = DATA_DIR / "initial-admin-password.txt"
+        credential_file.write_text(f"Email: {email}\nPassword: {password}\n", encoding="utf-8")
+        try:
+            credential_file.chmod(0o600)
+        except OSError:
+            pass
     owner = User(
         email=email,
         name=name,

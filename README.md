@@ -5,13 +5,21 @@
 > مدیریت حرفه‌ای شبکه‌های اجتماعی — اینستاگرام، واتساپ و تلگرام — در یک پنل Self-hosted.
 > FastAPI + SQLAlchemy + SPA بدون build · تم دارک/لایت · RTL فارسی/انگلیسی · اتوماسیون هوشمند AI
 
-![version](https://img.shields.io/badge/version-2.3.0-indigo)
+![version](https://img.shields.io/badge/version-2.4.0-indigo)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 
 | نمای تاریک | نمای روشن |
 |---|---|
 | ![Dashboard dark](docs/screenshots/dashboard-dark.png) | ![Dashboard light](docs/screenshots/dashboard-light.png) |
+
+## جدید در v2.4.0 — صفحه‌ساز دیداری سایت عمومی
+
+- صفحه‌ساز داخلی در مسیر **پنل کلاسیک ← سیستم ← صفحه‌ساز سایت** برای صفحهٔ اصلی، وبلاگ، تماس و حریم خصوصی؛ میان‌بر آن در تنظیمات Aurora نیز قرار دارد.
+- ویرایش متن‌ها، لینک CTA، رنگ اصلی، عنوان و توضیحات SEO بدون دست‌کاری فایل HTML.
+- پیش‌نمایش واقعی Desktop/Mobile روی خود صفحه، تغییر ترتیب بخش‌ها و پنهان‌کردن موقت هر بخش.
+- چرخهٔ امن **پیش‌نویس → پیش‌نمایش → انتشار**؛ ذخیرهٔ پیش‌نویس سایت زنده را تغییر نمی‌دهد و امکان لغو یا بازگردانی محتوای اولیه وجود دارد.
+- خروجی منتشرشده به‌صورت server-rendered برای خوانایی موتور جستجو تزریق می‌شود و HTML داخل مخزن همیشه fallback کامل باقی می‌ماند.
 
 ## جدید در v2.3.0 — تور تعاملی، تم عمومی و مدیریت کامل درخواست‌ها
 
@@ -120,7 +128,9 @@ docker compose --profile nginx --profile certbot up -d   # با Nginx و گوا�
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8080
-# http://127.0.0.1:8080  — دمو: admin@nexa.local / ChangeMe123!
+# در اولین اجرا رمز تصادفی مدیر فقط در data/initial-admin-password.txt ساخته می‌شود:
+cat data/initial-admin-password.txt
+# سپس http://127.0.0.1:8080/classic را باز و رمز را عوض کنید؛ فایل تحویل خودکار حذف می‌شود.
 ```
 
 ## Bridge (اختیاری — سشن غیررسمی)

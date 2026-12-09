@@ -77,7 +77,7 @@ sudo /opt/nexa/scripts/doctor.sh
 
 ```bash
 sudo /opt/nexa/update.sh
-sudo /opt/nexa/scripts/reset-admin.sh amirrza2000@yahoo.com 'Amir@1380'
+sudo /opt/nexa/scripts/reset-admin.sh owner@example.com "$(openssl rand -base64 24)"
 ```
 
 (نکته: اگر رمز فراموش‌شده/ناشناخته است، می‌توانید دو آرگومان دوم را حذف کنید تا یک رمز تصادفی چاپ شود.)
@@ -124,7 +124,7 @@ docker compose --profile bridge up -d
 | `BASE_URL` | — | آدرس عمومی (برای لینک وبهوک) |
 | `JWT_SECRET` | خودکار | اگر نباشد در `data/secrets.env` ساخته می‌شود |
 | `FERNET_KEY` | خودکار | کلید رمزنگاری توکن‌های پلتفرم |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | `admin@nexa.local` / `ChangeMe123!` | فقط اولین boot؛ بعد از آن نادیده گرفته می‌شود |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | ایمیل محلی / رمز تصادفی | فقط اولین boot؛ اگر رمز تنظیم نشده باشد در `data/initial-admin-password.txt` با دسترسی `0600` ساخته و پس از تغییر رمز مالک حذف می‌شود |
 | `META_WEBHOOK_SECRET` | خالی (demo) | secret امضای وبهوک متا — اگر خالی باشد امضا اعتبارسنجی نمی‌شود (هشدار در لاگ)؛ با `openssl rand -hex 32` تنظیم کنید |
 | `META_VERIFY_TOKEN` | خالی | برای handshake اولیهٔ متا (hub.challenge)؛ اگر خالی باشد GET وبهوک 503 می‌دهد |
 | `SLACK_SIGNING_SECRET` | خالی | اگر تنظیم شود، امضای HMAC-SHA256 اسلاک اجباری است |
@@ -144,9 +144,9 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
 
-## ۴) مرجع API (v2.3.0)
+## ۴) مرجع API (v2.4.0)
 
-احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register`، `POST /api/public/contact` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
+احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register`، `POST /api/public/contact`، `GET /api/public/site/pages/{slug}` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
 
 > **ثبت‌نام عمومی (self-signup)** از `/register` یا API فعال است؛ هر حساب جدید با نقش `member` ساخته می‌شود. برای غیرفعال‌سازی در `.env` خط `NEXA_OPEN_SIGNUP=0` را بگذارید و `sudo systemctl restart nexa` کنید.
 
@@ -207,6 +207,12 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 | GET | `/api/public/contact/messages` | پیام‌های تماس اخیر (فقط owner/admin) |
 | PATCH | `/api/public/contact/messages/{id}` | تغییر وضعیت به `new` / `read` / `closed` (فقط owner/admin) |
 | DELETE | `/api/public/contact/messages/{id}` | حذف دائمی درخواست تماس (فقط owner/admin) |
+| GET | `/api/public/site/pages/{slug}` | محتوای منتشرشدهٔ صفحهٔ عمومی |
+| GET | `/api/site/pages` | فهرست صفحات قابل مدیریت (owner/admin) |
+| GET / PUT | `/api/site/pages/{slug}` | خواندن یا ذخیرهٔ پیش‌نویس صفحه (owner/admin) |
+| POST | `/api/site/pages/{slug}/publish` | انتشار صریح پیش‌نویس (owner/admin) |
+| POST | `/api/site/pages/{slug}/discard` | لغو پیش‌نویس و بازگشت به نسخه منتشرشده |
+| POST | `/api/site/pages/{slug}/defaults` | بارگذاری محتوای اولیه در پیش‌نویس |
 
 ### Webhooks — عمومی با راز
 | متد | مسیر | تأیید |
@@ -242,8 +248,8 @@ sudo nano /opt/nexa/.env
 ```
 این سه خط را اضافه کنید:
 ```
-ADMIN_EMAIL=amirrza2000@yahoo.com
-ADMIN_PASSWORD=Amir@1380
+ADMIN_EMAIL=owner@example.com
+ADMIN_PASSWORD=<رمز-قوی-تولیدشده-خارج-از-ریپو>
 NEXA_OWNER_RESET_ON_BOOT=1
 ```
 بعد: `sudo systemctl restart nexa` → وارد شوید → **فوراً این سه خط را از `.env` پاک کنید** و دوباره `sudo systemctl restart nexa` بزنید. (این مکانیزم یک‌بارمصرف است و فقط با فلگ `NEXA_OWNER_RESET_ON_BOOT=1` فعال می‌شود.)

@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <script>try{const t=localStorage.getItem('arst.site.theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
   <link rel="icon" href="/assets/brand/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/site/site.css?v=2.3.0">
+  <link rel="stylesheet" href="/site/site.css?v=2.4.0">
 </head>
 <body data-page="contact">
   <a class="skip-link" href="#main">رفتن به محتوای اصلی</a>
@@ -26,15 +26,15 @@
   </header>
 
   <main id="main">
-    <section class="page-hero contact-hero">
-      <div class="container page-hero-inner reveal"><div class="eyebrow"><span class="live-dot"></span> ارتباط با ما</div><h1>دربارهٔ مسیر بعدی <em>صحبت کنیم</em></h1><p>برای دموی اختصاصی، بررسی کانال‌ها یا راه‌اندازی روی زیرساخت خودتان، فرم را تکمیل کنید.</p></div>
+    <section class="page-hero contact-hero" data-site-section="hero">
+      <div class="container page-hero-inner reveal"><div class="eyebrow"><span class="live-dot"></span> <span data-site-field="hero_eyebrow">ارتباط با ما</span></div><h1><span data-site-field="hero_title">دربارهٔ مسیر بعدی</span> <em data-site-field="hero_highlight">صحبت کنیم</em></h1><p data-site-field="hero_description">برای دموی اختصاصی، بررسی کانال‌ها یا راه‌اندازی روی زیرساخت خودتان، فرم را تکمیل کنید.</p></div>
     </section>
 
-    <section class="section contact-section">
+    <section class="section contact-section" data-site-section="contact-form">
       <div class="container contact-layout">
         <aside class="contact-aside reveal">
           <div class="contact-card contact-card-dark">
-            <span class="contact-card-icon">✦</span><h2>چه کمکی نیاز دارید؟</h2><p>جزئیات کانال‌ها، اندازهٔ تیم و هدف اصلی را بنویسید تا پاسخ دقیق‌تری دریافت کنید.</p>
+            <span class="contact-card-icon">✦</span><h2 data-site-field="aside_title">چه کمکی نیاز دارید؟</h2><p data-site-field="aside_description">جزئیات کانال‌ها، اندازهٔ تیم و هدف اصلی را بنویسید تا پاسخ دقیق‌تری دریافت کنید.</p>
             <ul><li><span>01</span> دموی متناسب با سناریوی شما</li><li><span>02</span> بررسی مسیر اتصال کانال‌ها</li><li><span>03</span> راهنمای استقرار و انتقال داده</li></ul>
           </div>
           <div class="contact-card"><h3>قبل از ارسال پیام</h3><p>می‌توانید دموی زندهٔ Aurora را بدون ورود ببینید یا راهنماهای عملی وبلاگ را مرور کنید.</p><div class="aside-links"><a href="/v2/">مشاهده دموی زنده <span>←</span></a><a href="/blog">مطالعه وبلاگ <span>←</span></a></div></div>
@@ -42,7 +42,7 @@
         </aside>
 
         <div class="contact-form-wrap reveal">
-          <div class="form-heading"><span>فرم تماس</span><h2>کمی دربارهٔ نیازتان بگویید</h2><p>فیلدهای ستاره‌دار الزامی هستند.</p></div>
+          <div class="form-heading"><span data-site-field="form_kicker">فرم تماس</span><h2 data-site-field="form_title">کمی دربارهٔ نیازتان بگویید</h2><p data-site-field="form_description">فیلدهای ستاره‌دار الزامی هستند.</p></div>
           <form class="contact-form" id="contact-form" novalidate>
             <div class="form-row">
               <label><span>نام و نام خانوادگی <em>*</em></span><input name="name" type="text" minlength="2" maxlength="120" required autocomplete="name" placeholder="مثلاً امیر رضایی"><small class="field-error" data-error="name"></small></label>
@@ -55,18 +55,18 @@
             <label class="full-field"><span>شرح درخواست <em>*</em></span><textarea name="message" minlength="12" maxlength="4000" required rows="7" placeholder="تعداد و نوع کانال‌ها، اندازه تیم و چالشی که می‌خواهید حل کنید…"></textarea><small class="field-meta"><span class="field-error" data-error="message"></span><span><b data-message-count>۰</b> / ۴۰۰۰</span></small></label>
             <label class="honey-field" aria-hidden="true" tabindex="-1"><span>Website</span><input name="website" type="text" tabindex="-1" autocomplete="off"></label>
             <label class="consent-field"><input name="consent" type="checkbox" required><span>می‌پذیرم اطلاعات این فرم طبق <a href="/privacy" target="_blank">سیاست حریم خصوصی</a> فقط برای پاسخ‌گویی و پیگیری درخواست من نگهداری شود. <em>*</em></span></label>
-            <div class="form-submit-row"><button class="button button-primary button-lg" type="submit" id="contact-submit"><span class="submit-label">ارسال درخواست</span><span class="submit-arrow">←</span></button><p>اطلاعات شما به سرویس تبلیغاتی ثالث ارسال نمی‌شود.</p></div>
+            <div class="form-submit-row"><button class="button button-primary button-lg" type="submit" id="contact-submit"><span class="submit-label" data-site-field="submit_label">ارسال درخواست</span><span class="submit-arrow">←</span></button><p>اطلاعات شما به سرویس تبلیغاتی ثالث ارسال نمی‌شود.</p></div>
             <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
           </form>
           <div class="form-success" id="form-success" hidden>
-            <span class="success-icon">✓</span><h2>پیام شما ثبت شد</h2><p>از وقتی که گذاشتید ممنونیم. درخواست شما برای بررسی در صف قرار گرفت.</p><div><a class="button button-primary" href="/">بازگشت به صفحه اصلی</a><button class="button button-ghost" type="button" id="send-another">ارسال پیام دیگر</button></div>
+            <span class="success-icon">✓</span><h2 data-site-field="success_title">پیام شما ثبت شد</h2><p data-site-field="success_description">از وقتی که گذاشتید ممنونیم. درخواست شما برای بررسی در صف قرار گرفت.</p><div><a class="button button-primary" href="/">بازگشت به صفحه اصلی</a><button class="button button-ghost" type="button" id="send-another">ارسال پیام دیگر</button></div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section section-soft faq-section">
-      <div class="container"><div class="section-heading reveal"><div class="eyebrow">پرسش‌های رایج</div><h2>پیش از شروع بدانید</h2></div><div class="faq-grid">
+    <section class="section section-soft faq-section" data-site-section="faq">
+      <div class="container"><div class="section-heading reveal"><div class="eyebrow" data-site-field="faq_eyebrow">پرسش‌های رایج</div><h2 data-site-field="faq_title">پیش از شروع بدانید</h2></div><div class="faq-grid">
         <details class="reveal"><summary>ARST روی سرور خودمان نصب می‌شود؟ <span>+</span></summary><p>بله. برنامه Self-hosted است و می‌تواند روی VPS یا زیرساخت سازمان شما اجرا شود؛ فایل‌ها، دیتابیس و کلیدها در اختیار شما باقی می‌ماند.</p></details>
         <details class="reveal"><summary>همهٔ پلتفرم‌ها دقیقاً امکانات یکسان دارند؟ <span>+</span></summary><p>خیر. قابلیت‌ها تابع API و مجوزهای هر پلتفرم‌اند. برای نمونه Instagram و WhatsApp ممکن است به App Review یا Template تأییدشده نیاز داشته باشند.</p></details>
         <details class="reveal"><summary>اتصال پیام‌رسان‌های ایرانی چگونه است؟ <span>+</span></summary><p>در نبود API عمومی پایدار، اتصال از طریق Bridge تحت کنترل خودتان انجام می‌شود. راه‌اندازی و نگهداری companion بخشی از این مسیر است.</p></details>
@@ -79,6 +79,6 @@
     <div class="container footer-grid"><div class="footer-brand"><a class="site-brand" href="/"><img src="/assets/brand/logo.svg" width="40" height="40" alt=""><span><b>ARST</b><small>کاری از امیررضا صالحی</small></span></a><p>مرکز فرماندهی Self-hosted برای تیم‌های شبکه‌های اجتماعی.</p></div><div><h3>محصول</h3><a href="/#features">امکانات</a><a href="/v2/">دموی زنده</a><a href="/classic">ورود به پنل</a></div><div><h3>منابع</h3><a href="/blog">وبلاگ</a><a href="/contact">ارتباط با ما</a><a href="/privacy">حریم خصوصی</a><a href="https://github.com/amirrzairan/inta" target="_blank" rel="noopener">GitHub</a></div><div><h3>کانال‌ها</h3><span>Telegram · Instagram</span><span>WhatsApp · Facebook</span><span>Discord · Slack</span></div></div>
     <div class="container footer-bottom"><span>© <span data-year></span> ARST. تمامی حقوق محفوظ است.</span><span>طراحی و توسعه توسط امیررضا صالحی</span></div>
   </footer>
-  <script src="/site/site.js?v=2.3.0" defer></script>
+  <script src="/site/site.js?v=2.4.0" defer></script>
 </body>
 </html>

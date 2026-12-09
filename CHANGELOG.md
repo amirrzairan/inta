@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.4.0] — 2026-12-08
+
+### Added — visual public-site page builder
+- Owner/admin page builder for the landing, blog, contact and privacy pages, available from the classic panel system navigation.
+- Draft-only editing, same-origin desktop/mobile preview, explicit publish, discard-draft and restore-default workflows.
+- Editable copy, CTA URLs, SEO metadata and page accent, plus section visibility and ordering controls.
+- `WebsitePage` persistence with separate draft/published JSON documents, revision tracking, editor attribution and activity-log events.
+- Authenticated `/api/site/pages` management API and read-only `/api/public/site/pages/{slug}` published-content API.
+
+### Changed
+- Managed public text and SEO metadata are injected server-side for crawlable output, then progressively enhanced by the public runtime; repository HTML remains a complete fallback.
+- Fixed owner seed password removed; first boot now creates a random credential handoff file under gitignored `data/` when `ADMIN_PASSWORD` is absent. CI also generates an ephemeral credential at runtime.
+- Version bumped to 2.4.0 and static assets cache-busted.
+
 ## [2.3.0] — 2026-12-08
 
 ### Added — richer public product experience

@@ -1,7 +1,9 @@
 """Main application: FastAPI, CORS, static/media mounts, SPA fallback, lifespan."""
 from __future__ import annotations
 
+import html as html_lib
 import os
+import re
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,6 +23,7 @@ from .api_inbox import router as inbox_router
 from .api_content import router as content_router
 from .api_v2 import router as v2_router
 from .api_public import router as public_router
+from .api_site import router as site_router
 from fastapi.concurrency import run_in_threadpool
 from .api_webhooks import handle_telegram, handle_instagram, handle_whatsapp, handle_facebook, handle_slack, handle_bridge, verify_meta_signature, verify_slack_signature
 
@@ -102,7 +105,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="ARST API", version="2.3.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="2.4.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [
@@ -176,9 +179,97 @@ async def root_health():
     return {"status": "ok", "timestamp": utcnow().isoformat()}
 
 
+def _render_managed_site_page(filename: str, source: str) -> str:
+    """Inject published CMS values for crawlable HTML; JS handles live preview/order."""
+    slug = {"index.html": "home", "blog.html": "blog", "contact.html": "contact", "privacy.html": "privacy"}.get(filename)
+    if not slug:
+        return source
+    try:
+        from .db import SessionLocal, WebsitePage
+
+        db = SessionLocal()
+        try:
+            row = db.query(WebsitePage).filter(WebsitePage.slug == slug).first()
+            content = row.published_content if row and row.published_content else None
+        finally:
+            db.close()
+        if not content:
+            return source
+
+        for key, value in content.items():
+            if key.startswith("_") or key in {"seo_title", "seo_description", "accent"} or not isinstance(value, str):
+                continue
+            escaped = html_lib.escape(value)
+            field_pattern = re.compile(
+                rf'(<(?P<tag>[a-z0-9]+)[^>]*\sdata-site-field="{re.escape(key)}"[^>]*>)(.*?)(</(?P=tag)>)',
+                re.IGNORECASE | re.DOTALL,
+            )
+            source = field_pattern.sub(lambda match: match.group(1) + escaped + match.group(4), source, count=1)
+
+            safe_url = html_lib.escape(value, quote=True)
+            href_pattern = re.compile(
+                rf'(<a[^>]*\sdata-site-href="{re.escape(key)}"[^>]*\shref=")([^"]*)(")',
+                re.IGNORECASE,
+            )
+            # Most templates put href before data-site-href; cover both orders.
+            source = href_pattern.sub(lambda match: match.group(1) + safe_url + match.group(3), source, count=1)
+            reverse_href = re.compile(
+                rf'(<a[^>]*\shref=")([^"]*)("[^>]*\sdata-site-href="{re.escape(key)}")',
+                re.IGNORECASE,
+            )
+            source = reverse_href.sub(lambda match: match.group(1) + safe_url + match.group(3), source, count=1)
+
+        title = html_lib.escape(str(content.get("seo_title", "")))
+        if title:
+            source = re.sub(r"<title>.*?</title>", f"<title>{title}</title>", source, count=1, flags=re.DOTALL | re.IGNORECASE)
+            source = re.sub(
+                r'(<meta\s+property="og:title"\s+content=")[^"]*(")',
+                lambda match: match.group(1) + html_lib.escape(str(content.get("seo_title", "")), quote=True) + match.group(2),
+                source,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        description = html_lib.escape(str(content.get("seo_description", "")), quote=True)
+        if description:
+            source = re.sub(
+                r'(<meta\s+name="description"\s+content=")[^"]*(")',
+                lambda match: match.group(1) + description + match.group(2),
+                source,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+            source = re.sub(
+                r'(<meta\s+property="og:description"\s+content=")[^"]*(")',
+                lambda match: match.group(1) + description + match.group(2),
+                source,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        hidden = content.get("_hidden_sections", [])
+        if isinstance(hidden, list):
+            for section_id in hidden:
+                source = re.sub(
+                    rf'(<section[^>]*\sdata-site-section="{re.escape(str(section_id))}")',
+                    r"\1 hidden",
+                    source,
+                    count=1,
+                    flags=re.IGNORECASE,
+                )
+        accent = str(content.get("accent", ""))
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+            source = source.replace("</head>", f"<style>:root{{--violet:{accent};--violet-2:{accent}}}</style></head>", 1)
+        return source
+    except Exception:
+        # The repository HTML is always a complete fallback.
+        return source
+
+
 def _site_page(filename: str) -> FileResponse | HTMLResponse:
     page = WEB_SITE / filename
     if page.exists():
+        if page.suffix == ".html":
+            source = page.read_text(encoding="utf-8")
+            return HTMLResponse(_render_managed_site_page(filename, source), headers={"Cache-Control": "no-cache"})
         return FileResponse(page, headers={"Cache-Control": "no-cache"})
     return HTMLResponse(
         "<html><body><h1>ARST</h1><p>Public website assets are missing.</p></body></html>",
@@ -253,6 +344,7 @@ app.include_router(inbox_router)
 app.include_router(content_router)
 app.include_router(v2_router)
 app.include_router(public_router)
+app.include_router(site_router)
 
 
 # Webhook endpoints

@@ -7,7 +7,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .config import current_claims, create_token
+from .config import DATA_DIR, current_claims, create_token
 from .db import SessionLocal, User, utcnow
 from .seed import hash_password, log_activity
 
@@ -155,10 +155,17 @@ async def change_password(user_id: int, request: Request, claims: dict = Depends
         user = _get_managed(db, claims, user_id)
         data = await request.json()
         password = data.get("password", "")
+        if not isinstance(password, str) or len(password) < 8:
+            raise HTTPException(status_code=422, detail="Password must be at least 8 characters")
         from .seed import hash_password
 
         user.password_hash = hash_password(password)
         db.commit()
+        if user.role == "owner":
+            try:
+                (DATA_DIR / "initial-admin-password.txt").unlink(missing_ok=True)
+            except OSError:
+                pass
         log_activity(db, claims["email"], "user.password", f"User {user_id}", "success")
         return {"ok": True}
     finally:

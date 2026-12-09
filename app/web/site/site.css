@@ -63,8 +63,8 @@ img { max-width: 100%; display: block; }
 /* Buttons */
 .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid transparent; border-radius: 13px; padding: 10px 19px; font-size: 13px; font-weight: 800; transition: transform .18s, box-shadow .18s, background .18s, border-color .18s; }
 .button:hover { transform: translateY(-2px); }
-.button-primary { color: #fff; background: linear-gradient(135deg, #7767ff, var(--violet-2)); box-shadow: 0 11px 25px rgba(79,70,229,.24); }
-.button-primary:hover { box-shadow: 0 15px 34px rgba(79,70,229,.31); }
+.button-primary { color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--violet) 78%, #fff), var(--violet-2)); box-shadow: 0 11px 25px color-mix(in srgb, var(--violet) 28%, transparent); }
+.button-primary:hover { box-shadow: 0 15px 34px color-mix(in srgb, var(--violet) 36%, transparent); }
 .button-ghost { color: var(--ink); background: rgba(255,255,255,.76); border-color: var(--line); box-shadow: 0 7px 20px rgba(15,23,42,.05); }
 .button-ghost:hover { border-color: #c8c0ff; background: #fff; }
 .button-white { color: var(--violet-2); background: #fff; box-shadow: 0 12px 30px rgba(17,24,39,.18); }
@@ -671,3 +671,7 @@ html[data-theme="dark"] .privacy-content section > span { border-color: #5148a8;
 .not-found-card p { margin: 12px 0 25px; color: var(--muted); font-size: 13px; }
 .not-found-card > div:last-child { display: flex; justify-content: center; gap: 9px; flex-wrap: wrap; }
 @media (max-width: 620px) { .not-found-card { padding: 38px 20px; } .not-found-card > div:last-child { flex-direction: column; } }
+
+/* Page-builder runtime */
+[data-site-section][hidden] { display: none !important; }
+body.site-content-ready { --cms-ready: 1; }

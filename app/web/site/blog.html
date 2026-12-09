@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <script>try{const t=localStorage.getItem('arst.site.theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
   <link rel="icon" href="/assets/brand/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/site/site.css?v=2.3.0">
+  <link rel="stylesheet" href="/site/site.css?v=2.4.0">
 </head>
 <body data-page="blog">
   <a class="skip-link" href="#main">رفتن به محتوای اصلی</a>
@@ -26,15 +26,15 @@
   </header>
 
   <main id="main">
-    <section class="page-hero">
+    <section class="page-hero" data-site-section="hero">
       <div class="container page-hero-inner reveal">
-        <div class="eyebrow"><span class="live-dot"></span> وبلاگ ARST</div>
-        <h1>راهنمای روشن برای عملیات <em>بهتر</em></h1>
-        <p>تجربه‌های عملی دربارهٔ مدیریت گفتگو، اتصال امن کانال‌ها و اتوماسیونی که واقعاً به تیم کمک می‌کند.</p>
+        <div class="eyebrow"><span class="live-dot"></span> <span data-site-field="hero_eyebrow">وبلاگ ARST</span></div>
+        <h1><span data-site-field="hero_title">راهنمای روشن برای عملیات</span> <em data-site-field="hero_highlight">بهتر</em></h1>
+        <p data-site-field="hero_description">تجربه‌های عملی دربارهٔ مدیریت گفتگو، اتصال امن کانال‌ها و اتوماسیونی که واقعاً به تیم کمک می‌کند.</p>
       </div>
     </section>
 
-    <section class="section blog-page-section">
+    <section class="section blog-page-section" data-site-section="articles">
       <div class="container article-layout">
         <aside class="article-nav reveal" aria-label="فهرست مقاله‌ها">
           <span>در این صفحه</span>
@@ -45,8 +45,8 @@
         </aside>
         <div class="articles">
           <article class="article reveal" id="unified-inbox">
-            <header class="article-header"><span class="article-number">۰۱</span><div><div class="post-meta">عملیات · ۶ دقیقه مطالعه</div><h2>چطور یک اینباکس یکپارچه، زمان پاسخ‌گویی تیم را کم می‌کند؟</h2></div></header>
-            <p class="article-lead">مشکل اغلب تیم‌ها کمبود کانال نیست؛ پراکندگی زمینه است. یک گفتگو در اینستاگرام شروع می‌شود، پاسخ همکار در تلگرام است و وضعیت پیگیری جایی ثبت نشده. اینباکس یکپارچه قرار نیست فقط پیام‌ها را در یک فهرست بریزد؛ باید زمینهٔ هر گفتگو را حفظ کند.</p>
+            <header class="article-header"><span class="article-number">۰۱</span><div><div class="post-meta" data-site-field="article_1_meta">عملیات · ۶ دقیقه مطالعه</div><h2 data-site-field="article_1_title">چطور یک اینباکس یکپارچه، زمان پاسخ‌گویی تیم را کم می‌کند؟</h2></div></header>
+            <p class="article-lead" data-site-field="article_1_lead">مشکل اغلب تیم‌ها کمبود کانال نیست؛ پراکندگی زمینه است. یک گفتگو در اینستاگرام شروع می‌شود، پاسخ همکار در تلگرام است و وضعیت پیگیری جایی ثبت نشده. اینباکس یکپارچه قرار نیست فقط پیام‌ها را در یک فهرست بریزد؛ باید زمینهٔ هر گفتگو را حفظ کند.</p>
             <h3>سه اصل برای اینباکس قابل اتکا</h3>
             <div class="article-points">
               <div><b>۱. هویت کانال را پنهان نکنید</b><p>نام پلتفرم، حساب دریافت‌کننده و شناسهٔ مخاطب باید کنار هر گفتگو دیده شود. یکپارچگی به‌معنای حذف تفاوت کانال‌ها نیست.</p></div>
@@ -59,8 +59,8 @@
           </article>
 
           <article class="article reveal" id="api-or-bridge">
-            <header class="article-header"><span class="article-number">۰۲</span><div><div class="post-meta">اتصال‌ها · ۸ دقیقه مطالعه</div><h2>API رسمی یا Bridge؛ کدام اتصال برای هر پلتفرم درست است؟</h2></div></header>
-            <p class="article-lead">همهٔ شبکه‌ها مسیر اتصال یکسانی ندارند. تلاش برای پنهان‌کردن این تفاوت معمولاً به وعده‌های غیرواقعی یا اتصال ناامن منجر می‌شود. انتخاب درست از شناخت محدودیت پلتفرم شروع می‌شود.</p>
+            <header class="article-header"><span class="article-number">۰۲</span><div><div class="post-meta" data-site-field="article_2_meta">اتصال‌ها · ۸ دقیقه مطالعه</div><h2 data-site-field="article_2_title">API رسمی یا Bridge؛ کدام اتصال برای هر پلتفرم درست است؟</h2></div></header>
+            <p class="article-lead" data-site-field="article_2_lead">همهٔ شبکه‌ها مسیر اتصال یکسانی ندارند. تلاش برای پنهان‌کردن این تفاوت معمولاً به وعده‌های غیرواقعی یا اتصال ناامن منجر می‌شود. انتخاب درست از شناخت محدودیت پلتفرم شروع می‌شود.</p>
             <div class="comparison-table" role="table" aria-label="مقایسه API رسمی و Bridge">
               <div class="comparison-head" role="row"><b role="columnheader">معیار</b><b role="columnheader">API رسمی</b><b role="columnheader">Bridge</b></div>
               <div role="row"><span>مسیر ارتباط</span><span>مستقیم با سرویس</span><span>از طریق سرویس همراه شما</span></div>
@@ -75,8 +75,8 @@
           </article>
 
           <article class="article reveal" id="automation">
-            <header class="article-header"><span class="article-number">۰۳</span><div><div class="post-meta">اتوماسیون · ۵ دقیقه مطالعه</div><h2>اتوماسیون مفید با پاسخ رباتی چه تفاوتی دارد؟</h2></div></header>
-            <p class="article-lead">اتوماسیون خوب باید اصطکاک را کم کند، نه این‌که مخاطب را در حلقهٔ پاسخ‌های نامرتبط نگه دارد. بهترین نقطهٔ شروع، کارهای پرتکرار و کم‌ابهام است.</p>
+            <header class="article-header"><span class="article-number">۰۳</span><div><div class="post-meta" data-site-field="article_3_meta">اتوماسیون · ۵ دقیقه مطالعه</div><h2 data-site-field="article_3_title">اتوماسیون مفید با پاسخ رباتی چه تفاوتی دارد؟</h2></div></header>
+            <p class="article-lead" data-site-field="article_3_lead">اتوماسیون خوب باید اصطکاک را کم کند، نه این‌که مخاطب را در حلقهٔ پاسخ‌های نامرتبط نگه دارد. بهترین نقطهٔ شروع، کارهای پرتکرار و کم‌ابهام است.</p>
             <h3>از این موارد شروع کنید</h3>
             <ul class="check-list">
               <li><span>✓</span><div><b>پیام خوش‌آمد و مسیرهای روشن</b><p>با دکمه‌های کوتاه، مخاطب را به فروش، پشتیبانی یا راهنما هدایت کنید.</p></div></li>
@@ -90,13 +90,13 @@
       </div>
     </section>
 
-    <section class="section final-section compact-final"><div class="container final-cta reveal"><div><div class="eyebrow eyebrow-light">از راهنما تا اجرا</div><h2>برای کانال‌های خودتان یک مسیر روشن بسازید.</h2><p>نیازتان را بگویید تا دربارهٔ اتصال و استقرار مناسب صحبت کنیم.</p></div><div class="final-actions"><a class="button button-white button-lg" href="/contact">ارتباط با ما</a></div></div></section>
+    <section class="section final-section compact-final" data-site-section="final-cta"><div class="container final-cta reveal"><div><div class="eyebrow eyebrow-light">از راهنما تا اجرا</div><h2 data-site-field="final_title">برای کانال‌های خودتان یک مسیر روشن بسازید.</h2><p data-site-field="final_description">نیازتان را بگویید تا دربارهٔ اتصال و استقرار مناسب صحبت کنیم.</p></div><div class="final-actions"><a class="button button-white button-lg" href="/contact">ارتباط با ما</a></div></div></section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-grid"><div class="footer-brand"><a class="site-brand" href="/"><img src="/assets/brand/logo.svg" width="40" height="40" alt=""><span><b>ARST</b><small>کاری از امیررضا صالحی</small></span></a><p>مرکز فرماندهی Self-hosted برای تیم‌های شبکه‌های اجتماعی.</p></div><div><h3>محصول</h3><a href="/#features">امکانات</a><a href="/v2/">دموی زنده</a><a href="/classic">ورود به پنل</a></div><div><h3>منابع</h3><a href="/blog">وبلاگ</a><a href="/contact">ارتباط با ما</a><a href="/privacy">حریم خصوصی</a><a href="https://github.com/amirrzairan/inta" target="_blank" rel="noopener">GitHub</a></div><div><h3>کانال‌ها</h3><span>Telegram · Instagram</span><span>WhatsApp · Facebook</span><span>Discord · Slack</span></div></div>
     <div class="container footer-bottom"><span>© <span data-year></span> ARST. تمامی حقوق محفوظ است.</span><span>طراحی و توسعه توسط امیررضا صالحی</span></div>
   </footer>
-  <script src="/site/site.js?v=2.3.0" defer></script>
+  <script src="/site/site.js?v=2.4.0" defer></script>
 </body>
 </html>

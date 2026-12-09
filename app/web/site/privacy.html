@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <script>try{const t=localStorage.getItem('arst.site.theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
   <link rel="icon" href="/assets/brand/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/site/site.css?v=2.3.0">
+  <link rel="stylesheet" href="/site/site.css?v=2.4.0">
 </head>
 <body data-page="privacy">
   <a class="skip-link" href="#main">رفتن به محتوای اصلی</a>
@@ -26,25 +26,25 @@
   </header>
 
   <main id="main">
-    <section class="page-hero privacy-hero">
-      <div class="container page-hero-inner reveal"><div class="eyebrow"><span class="live-dot"></span> شفافیت داده</div><h1>حریم خصوصی، <em>روشن و کوتاه</em></h1><p>این صفحه توضیح می‌دهد هنگام استفاده از سایت عمومی ARST چه داده‌ای دریافت می‌شود و چگونه تحت کنترل شما باقی می‌ماند.</p></div>
+    <section class="page-hero privacy-hero" data-site-section="hero">
+      <div class="container page-hero-inner reveal"><div class="eyebrow"><span class="live-dot"></span> <span data-site-field="hero_eyebrow">شفافیت داده</span></div><h1><span data-site-field="hero_title">حریم خصوصی،</span> <em data-site-field="hero_highlight">روشن و کوتاه</em></h1><p data-site-field="hero_description">این صفحه توضیح می‌دهد هنگام استفاده از سایت عمومی ARST چه داده‌ای دریافت می‌شود و چگونه تحت کنترل شما باقی می‌ماند.</p></div>
     </section>
-    <section class="section privacy-section">
+    <section class="section privacy-section" data-site-section="policy">
       <div class="container privacy-layout">
-        <aside class="privacy-summary reveal"><span class="privacy-shield">◇</span><h2>خلاصه</h2><p>ARST ردیاب تبلیغاتی ندارد. اطلاعات فرم تماس برای پاسخ‌گویی ذخیره می‌شود و مدیر سیستم می‌تواند آن را ببندد یا برای همیشه حذف کند.</p><dl><div><dt>آخرین به‌روزرسانی</dt><dd>۱۷ آذر ۱۴۰۵</dd></div><div><dt>محل نگهداری</dt><dd>دیتابیس Self-hosted</dd></div><div><dt>فروش داده</dt><dd>انجام نمی‌شود</dd></div></dl><a class="button button-primary" href="/contact">پرسش درباره حریم خصوصی</a></aside>
+        <aside class="privacy-summary reveal"><span class="privacy-shield">◇</span><h2 data-site-field="summary_title">خلاصه</h2><p data-site-field="summary_description">ARST ردیاب تبلیغاتی ندارد. اطلاعات فرم تماس برای پاسخ‌گویی ذخیره می‌شود و مدیر سیستم می‌تواند آن را ببندد یا برای همیشه حذف کند.</p><dl><div><dt>آخرین به‌روزرسانی</dt><dd>۱۷ آذر ۱۴۰۵</dd></div><div><dt>محل نگهداری</dt><dd>دیتابیس Self-hosted</dd></div><div><dt>فروش داده</dt><dd>انجام نمی‌شود</dd></div></dl><a class="button button-primary" href="/contact">پرسش درباره حریم خصوصی</a></aside>
         <article class="privacy-content reveal">
-          <section id="collected"><span>۰۱</span><div><h2>چه اطلاعاتی دریافت می‌شود؟</h2><p>اگر فرم ارتباط با ما را ارسال کنید، نام، ایمیل، نام مجموعه در صورت ورود، موضوع و متن درخواست ذخیره می‌شود. برای کنترل سوءاستفاده، یک هش غیرقابل‌بازگشت از IP و خلاصهٔ User-Agent مرورگر نیز نگهداری می‌شود؛ IP خام در جدول پیام‌ها ذخیره نمی‌شود.</p></div></section>
-          <section id="purpose"><span>۰۲</span><div><h2>چرا این اطلاعات لازم است؟</h2><p>داده فقط برای پاسخ‌گویی به درخواست، هماهنگی دمو، پشتیبانی فنی یا بررسی همکاری استفاده می‌شود. ARST این اطلاعات را برای تبلیغات رفتاری، پروفایل‌سازی یا فروش به شخص ثالث استفاده نمی‌کند.</p></div></section>
-          <section id="storage"><span>۰۳</span><div><h2>اطلاعات کجا نگهداری می‌شود؟</h2><p>درخواست در دیتابیس SQLite همان نصب ARST ذخیره می‌شود. در استقرار Self-hosted، کنترل سرور، نسخهٔ پشتیبان و دسترسی مدیران بر عهدهٔ مالک همان نصب است. توکن‌های اتصال کانال‌ها جداگانه و با Fernet رمزنگاری می‌شوند.</p></div></section>
-          <section id="control"><span>۰۴</span><div><h2>کنترل و حذف</h2><p>مدیر یا مالک فضای کاری می‌تواند وضعیت درخواست را از «جدید» به «خوانده‌شده» و «بسته» تغییر دهد یا پیام را برای همیشه حذف کند. برای درخواست اصلاح یا حذف پیام خود، از صفحهٔ تماس و همان ایمیلی که در فرم ثبت کرده‌اید استفاده کنید.</p></div></section>
-          <section id="cookies"><span>۰۵</span><div><h2>مرورگر و ذخیره‌سازی محلی</h2><p>سایت عمومی برای تبلیغات Cookie نمی‌گذارد. انتخاب حالت روشن یا تاریک فقط در Local Storage مرورگر شما با کلید <code>arst.site.theme</code> ذخیره می‌شود. پنل مدیریت برای نشست ورود از توکن محلی استفاده می‌کند.</p></div></section>
-          <section id="security"><span>۰۶</span><div><h2>امنیت و محدودیت‌ها</h2><p>اعتبارسنجی ورودی، Honeypot، محدودیت نرخ ارسال و کنترل نقش مدیر برای پیام‌های تماس فعال است. با این حال هیچ سامانه‌ای امنیت مطلق ندارد؛ به‌روزرسانی سرویس، TLS و محافظت از دسترسی سرور برای استقرار Production ضروری است.</p></div></section>
+          <section id="collected"><span>۰۱</span><div><h2 data-site-field="policy_1_title">چه اطلاعاتی دریافت می‌شود؟</h2><p data-site-field="policy_1_body">اگر فرم ارتباط با ما را ارسال کنید، نام، ایمیل، نام مجموعه در صورت ورود، موضوع و متن درخواست ذخیره می‌شود. برای کنترل سوءاستفاده، یک هش غیرقابل‌بازگشت از IP و خلاصهٔ User-Agent مرورگر نیز نگهداری می‌شود؛ IP خام در جدول پیام‌ها ذخیره نمی‌شود.</p></div></section>
+          <section id="purpose"><span>۰۲</span><div><h2 data-site-field="policy_2_title">چرا این اطلاعات لازم است؟</h2><p data-site-field="policy_2_body">داده فقط برای پاسخ‌گویی به درخواست، هماهنگی دمو، پشتیبانی فنی یا بررسی همکاری استفاده می‌شود. ARST این اطلاعات را برای تبلیغات رفتاری، پروفایل‌سازی یا فروش به شخص ثالث استفاده نمی‌کند.</p></div></section>
+          <section id="storage"><span>۰۳</span><div><h2 data-site-field="policy_3_title">اطلاعات کجا نگهداری می‌شود؟</h2><p data-site-field="policy_3_body">درخواست در دیتابیس SQLite همان نصب ARST ذخیره می‌شود. در استقرار Self-hosted، کنترل سرور، نسخهٔ پشتیبان و دسترسی مدیران بر عهدهٔ مالک همان نصب است. توکن‌های اتصال کانال‌ها جداگانه و با Fernet رمزنگاری می‌شوند.</p></div></section>
+          <section id="control"><span>۰۴</span><div><h2 data-site-field="policy_4_title">کنترل و حذف</h2><p data-site-field="policy_4_body">مدیر یا مالک فضای کاری می‌تواند وضعیت درخواست را از «جدید» به «خوانده‌شده» و «بسته» تغییر دهد یا پیام را برای همیشه حذف کند. برای درخواست اصلاح یا حذف پیام خود، از صفحهٔ تماس و همان ایمیلی که در فرم ثبت کرده‌اید استفاده کنید.</p></div></section>
+          <section id="cookies"><span>۰۵</span><div><h2 data-site-field="policy_5_title">مرورگر و ذخیره‌سازی محلی</h2><p data-site-field="policy_5_body">سایت عمومی برای تبلیغات Cookie نمی‌گذارد. انتخاب حالت روشن یا تاریک فقط در Local Storage مرورگر شما با کلید <code>arst.site.theme</code> ذخیره می‌شود. پنل مدیریت برای نشست ورود از توکن محلی استفاده می‌کند.</p></div></section>
+          <section id="security"><span>۰۶</span><div><h2 data-site-field="policy_6_title">امنیت و محدودیت‌ها</h2><p data-site-field="policy_6_body">اعتبارسنجی ورودی، Honeypot، محدودیت نرخ ارسال و کنترل نقش مدیر برای پیام‌های تماس فعال است. با این حال هیچ سامانه‌ای امنیت مطلق ندارد؛ به‌روزرسانی سرویس، TLS و محافظت از دسترسی سرور برای استقرار Production ضروری است.</p></div></section>
         </article>
       </div>
     </section>
   </main>
 
   <footer class="site-footer"><div class="container footer-grid"><div class="footer-brand"><a class="site-brand" href="/"><img src="/assets/brand/logo.svg" width="40" height="40" alt=""><span><b>ARST</b><small>کاری از امیررضا صالحی</small></span></a><p>مرکز فرماندهی Self-hosted برای تیم‌های شبکه‌های اجتماعی.</p></div><div><h3>محصول</h3><a href="/#features">امکانات</a><a href="/v2/">دموی زنده</a><a href="/classic">ورود به پنل</a></div><div><h3>منابع</h3><a href="/blog">وبلاگ</a><a href="/contact">ارتباط با ما</a><a href="/privacy">حریم خصوصی</a><a href="https://github.com/amirrzairan/inta" target="_blank" rel="noopener">GitHub</a></div><div><h3>کانال‌ها</h3><span>Telegram · Instagram</span><span>WhatsApp · Facebook</span><span>Discord · Slack</span></div></div><div class="container footer-bottom"><span>© <span data-year></span> ARST. تمامی حقوق محفوظ است.</span><span>طراحی و توسعه توسط امیررضا صالحی</span></div></footer>
-  <script src="/site/site.js?v=2.3.0" defer></script>
+  <script src="/site/site.js?v=2.4.0" defer></script>
 </body>
 </html>
