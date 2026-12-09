@@ -6,10 +6,17 @@
   <title>ARST — مرکز فرماندهی شبکه‌های اجتماعی</title>
   <meta name="description" content="ARST؛ پنل یکپارچه مدیریت شبکه‌های اجتماعی برای انتشار، اینباکس، اتوماسیون و تحلیل. کاری از امیررضا صالحی.">
   <meta name="theme-color" content="#07111f">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://insta.amirrezasalehi.ir/">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script>try{const t=localStorage.getItem('arst.site.theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
   <meta property="og:title" content="ARST — همهٔ شبکه‌ها، یک مرکز فرماندهی">
   <meta property="og:description" content="مدیریت پیام‌ها، محتوا، اتوماسیون و تحلیل شبکه‌های اجتماعی در یک پنل Self-hosted.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://insta.amirrezasalehi.ir/">
   <link rel="icon" href="/assets/brand/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/site/site.css?v=2.2.0">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARST","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"مرکز فرماندهی Self-hosted برای مدیریت یکپارچه شبکه‌های اجتماعی","url":"https://insta.amirrezasalehi.ir/","author":{"@type":"Person","name":"امیررضا صالحی"}}</script>
+  <link rel="stylesheet" href="/site/site.css?v=2.3.0">
 </head>
 <body data-page="home">
   <a class="skip-link" href="#main">رفتن به محتوای اصلی</a>
@@ -84,6 +91,48 @@
         <div class="platform-list">
           <span>Telegram</span><span>Instagram</span><span>WhatsApp</span><span>Facebook</span><span>Discord</span><span>Slack</span><span>بله</span><span>روبیکا</span><span>ایتا</span><span>سروش</span>
         </div>
+      </div>
+    </section>
+
+    <section class="section product-tour" id="tour">
+      <div class="container">
+        <div class="section-heading reveal">
+          <div class="eyebrow">تور تعاملی محصول</div>
+          <h2>قبل از ورود، فضای کار را ببینید</h2>
+          <p>بین چهار بخش اصلی جابه‌جا شوید و ببینید ARST چطور کار روزانهٔ تیم را یکپارچه می‌کند.</p>
+        </div>
+        <div class="tour-shell reveal">
+          <div class="tour-tabs" role="tablist" aria-label="بخش‌های محصول">
+            <button class="tour-tab active" id="tour-tab-cockpit" role="tab" aria-selected="true" aria-controls="tour-cockpit" data-tour="cockpit"><span>⌂</span><b>کابین</b><small>نمای کلی عملیات</small></button>
+            <button class="tour-tab" id="tour-tab-inbox" role="tab" aria-selected="false" aria-controls="tour-inbox" data-tour="inbox"><span>✉</span><b>اینباکس</b><small>همه گفتگوها</small></button>
+            <button class="tour-tab" id="tour-tab-studio" role="tab" aria-selected="false" aria-controls="tour-studio" data-tour="studio"><span>✦</span><b>استودیو</b><small>ساخت و انتشار</small></button>
+            <button class="tour-tab" id="tour-tab-analytics" role="tab" aria-selected="false" aria-controls="tour-analytics" data-tour="analytics"><span>↗</span><b>تحلیل</b><small>تصمیم با داده</small></button>
+          </div>
+          <div class="tour-viewport">
+            <div class="tour-topbar"><span class="tour-brand-dot">A</span><b>ARST Workspace</b><div class="tour-topbar-actions"><i></i><i></i><span>امیررضا</span></div></div>
+
+            <div class="tour-panel active" id="tour-cockpit" role="tabpanel" aria-labelledby="tour-tab-cockpit" data-tour-panel="cockpit">
+              <div class="tour-panel-head"><div><small>امروز، سه‌شنبه</small><h3>همه‌چیز در یک نگاه</h3></div><span class="tour-live"><i></i> دادهٔ زنده</span></div>
+              <div class="tour-kpis"><article><span>ریچ ۳۰ روز</span><b>۵۸.۲K</b><em>↗ ۱۲٪</em></article><article><span>تعامل</span><b>۲.۰K</b><em>↗ ۸٪</em></article><article><span>پیام باز</span><b>۱۸</b><em class="calm">نیازمند پاسخ</em></article></div>
+              <div class="tour-dashboard-grid"><div class="tour-chart-card"><span>روند ریچ و تعامل</span><div class="tour-chart"><svg viewBox="0 0 500 150" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="tourFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7767ff" stop-opacity=".34"/><stop offset="1" stop-color="#7767ff" stop-opacity="0"/></linearGradient></defs><path d="M0 125 C55 118 70 72 125 86 S205 112 250 64 S330 92 375 46 S445 38 500 18 L500 150 L0 150Z" fill="url(#tourFill)"/><path d="M0 125 C55 118 70 72 125 86 S205 112 250 64 S330 92 375 46 S445 38 500 18" fill="none" stroke="#7767ff" stroke-width="4"/></svg></div></div><div class="tour-health"><span>سلامت کانال‌ها</span><div><i style="--c:#2ecf91"></i><b>Telegram</b><em>۹۸٪</em></div><div><i style="--c:#e85c89"></i><b>Instagram</b><em>۹۴٪</em></div><div><i style="--c:#40b9e8"></i><b>WhatsApp</b><em>۹۱٪</em></div></div></div>
+            </div>
+
+            <div class="tour-panel" id="tour-inbox" role="tabpanel" aria-labelledby="tour-tab-inbox" data-tour-panel="inbox" hidden>
+              <div class="tour-inbox-layout"><div class="tour-conversations"><div class="tour-search">جستجو در گفتگوها…</div><button class="selected"><i class="avatar-a">م</i><span><b>مریم احمدی</b><small>زمان ارسال سفارش را می‌فرمایید؟</small></span><em>۲</em></button><button><i class="avatar-b">ع</i><span><b>علی رضایی</b><small>ممنون از پاسخ سریع شما</small></span></button><button><i class="avatar-c">س</i><span><b>سارا محمدی</b><small>شرایط همکاری چطور است؟</small></span></button></div><div class="tour-chat"><header><i class="avatar-a">م</i><div><b>مریم احمدی</b><small>Telegram · آنلاین</small></div><span>باز</span></header><div class="tour-chat-body"><p class="incoming">سلام، زمان ارسال سفارش را می‌فرمایید؟<time>۱۰:۳۱</time></p><p class="outgoing">سلام مریم عزیز؛ سفارش شما امروز تحویل پست می‌شود.<time>۱۰:۳۲ ✓✓</time></p></div><div class="tour-composer"><span>پاسخ خود را بنویسید…</span><button>ارسال ←</button></div></div></div>
+            </div>
+
+            <div class="tour-panel" id="tour-studio" role="tabpanel" aria-labelledby="tour-tab-studio" data-tour-panel="studio" hidden>
+              <div class="tour-studio-layout"><div class="tour-editor"><div class="tour-panel-head"><div><small>پست جدید</small><h3>استودیو محتوا</h3></div><span class="quality-pill">امتیاز کیفیت ۸۶</span></div><label>عنوان<input value="معرفی قابلیت جدید ARST" readonly></label><label>متن<textarea readonly>همهٔ پیام‌ها، محتوا و گزارش‌های شبکه‌های اجتماعی را از یک مرکز مدیریت کنید.</textarea></label><div class="tour-channel-picks"><span class="on">Telegram</span><span class="on">Instagram</span><span>Discord</span></div><div class="tour-editor-actions"><button>ذخیره پیش‌نویس</button><button>زمان‌بندی انتشار ←</button></div></div><div class="tour-post-preview"><div class="preview-account"><i>A</i><span><b>ARST</b><small>@arst.brand</small></span></div><div class="preview-media"><span>ARST</span><small>یک مرکز برای تمام کانال‌ها</small></div><p>همهٔ پیام‌ها، محتوا و گزارش‌های شبکه‌های اجتماعی را از یک مرکز مدیریت کنید.</p></div></div>
+            </div>
+
+            <div class="tour-panel" id="tour-analytics" role="tabpanel" aria-labelledby="tour-tab-analytics" data-tour-panel="analytics" hidden>
+              <div class="tour-panel-head"><div><small>۳۰ روز گذشته</small><h3>تحلیل عملکرد</h3></div><button class="tour-export">خروجی CSV ↓</button></div><div class="tour-analytics-grid"><div class="tour-bars"><span>ریچ بر اساس پلتفرم</span><div><b>Instagram</b><i><em style="width:88%"></em></i><small>۳۲K</small></div><div><b>Telegram</b><i><em style="width:68%"></em></i><small>۲۴K</small></div><div><b>WhatsApp</b><i><em style="width:42%"></em></i><small>۱۴K</small></div><div><b>Discord</b><i><em style="width:27%"></em></i><small>۹K</small></div></div><div class="tour-donut-wrap"><div class="tour-donut"><span>۴.۸٪<small>تعامل</small></span></div><div><b><i style="--c:#7767ff"></i>ارگانیک</b><b><i style="--c:#19bdca"></i>اشتراکی</b><b><i style="--c:#e85c89"></i>ارجاعی</b></div></div></div>
+            </div>
+
+            <div class="tour-progress" aria-hidden="true"><i class="active"></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="tour-cta reveal"><span>این فقط یک پیش‌نمایش است؛ داده و کنش واقعی را داخل کابین ببینید.</span><a class="inline-link" href="/v2/">باز کردن دموی زنده <span>←</span></a></div>
       </div>
     </section>
 
@@ -174,11 +223,11 @@
     <div class="container footer-grid">
       <div class="footer-brand"><a class="site-brand" href="/"><img src="/assets/brand/logo.svg" width="40" height="40" alt=""><span><b>ARST</b><small>کاری از امیررضا صالحی</small></span></a><p>مرکز فرماندهی Self-hosted برای تیم‌های شبکه‌های اجتماعی.</p></div>
       <div><h3>محصول</h3><a href="/#features">امکانات</a><a href="/v2/">دموی زنده</a><a href="/classic">ورود به پنل</a></div>
-      <div><h3>منابع</h3><a href="/blog">وبلاگ</a><a href="/contact">ارتباط با ما</a><a href="https://github.com/amirrzairan/inta" target="_blank" rel="noopener">GitHub</a></div>
+      <div><h3>منابع</h3><a href="/blog">وبلاگ</a><a href="/contact">ارتباط با ما</a><a href="/privacy">حریم خصوصی</a><a href="https://github.com/amirrzairan/inta" target="_blank" rel="noopener">GitHub</a></div>
       <div><h3>کانال‌ها</h3><span>Telegram · Instagram</span><span>WhatsApp · Facebook</span><span>Discord · Slack</span></div>
     </div>
     <div class="container footer-bottom"><span>© <span data-year></span> ARST. تمامی حقوق محفوظ است.</span><span>طراحی و توسعه توسط امیررضا صالحی</span></div>
   </footer>
-  <script src="/site/site.js?v=2.2.0" defer></script>
+  <script src="/site/site.js?v=2.3.0" defer></script>
 </body>
 </html>

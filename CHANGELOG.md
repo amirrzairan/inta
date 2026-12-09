@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.3.0] — 2026-12-08
+
+### Added — richer public product experience
+- Interactive four-view product tour (cockpit, unified inbox, content studio, analytics) with keyboard-accessible tabs, responsive mock interfaces, reduced-motion support and paused auto-rotation while the user interacts.
+- Persistent light/dark public-site theme initialized from the OS preference without a flash; live `/healthz` status in every public footer.
+- Public privacy page (`/privacy`), branded browser 404, `robots.txt`, `sitemap.xml`, Web App Manifest, canonical metadata and SoftwareApplication JSON-LD.
+
+### Changed — website request operations
+- Contact requests now have an admin lifecycle (`new`, `read`, `closed`) through authenticated PATCH, plus permanent DELETE; every change is written to the activity log.
+- The classic settings panel now provides filters, unread count, reply-by-email, read/close/reopen actions, refresh and confirmed deletion instead of a read-only six-item list.
+- Version bumped to 2.3.0 and all static asset URLs cache-busted.
+
 ## [2.2.0] — 2026-12-08
 
 ### Added — public website

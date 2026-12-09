@@ -470,14 +470,20 @@ textarea.input { resize: vertical; line-height: 1.6; }
 .about-list dt { color: var(--text-muted); }
 .settings-note { display: flex; gap: .45rem; align-items: flex-start; font-size: .72rem; color: var(--text-muted); line-height: 1.7; }
 .settings-note svg { color: var(--warning); flex-shrink: 0; margin-top: .1rem; }
-.website-messages { display: grid; gap: .45rem; max-height: 420px; overflow-y: auto; }
-.website-message { padding: .65rem; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
+.website-message-count { min-width: 19px; height: 19px; display: inline-grid; place-items: center; padding: 0 .3rem; border-radius: 99px; color: var(--primary); background: var(--primary-soft); font-size: .58rem; font-weight: 800; }
+.website-message-filters { display: flex; gap: .28rem; margin: 0 0 .55rem; overflow-x: auto; padding-bottom: .1rem; }
+.website-message-filters .chip { flex: 0 0 auto; padding: .24rem .55rem; font-size: .58rem; }
+.website-messages { display: grid; gap: .5rem; max-height: 520px; overflow-y: auto; padding-inline-end: .15rem; }
+.website-message { position: relative; padding: .7rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); transition: border-color .15s ease, background .15s ease; }
+.website-message.is-new { border-color: color-mix(in srgb, var(--info) 32%, var(--border)); background: color-mix(in srgb, var(--info-soft) 45%, var(--surface)); }
 .website-message-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .35rem; }
 .website-message-head time { color: var(--text-faint); font-size: .58rem; }
 .website-message > strong { display: block; font-size: .73rem; }
 .website-message > a { display: inline-block; direction: ltr; color: var(--primary); font-size: .62rem; text-decoration: none; }
-.website-message > p { margin: .35rem 0; color: var(--text-muted); font-size: .64rem; line-height: 1.7; }
-.website-message > small { color: var(--text-faint); font-size: .57rem; }
+.website-message > p { margin: .4rem 0; color: var(--text-muted); font-size: .64rem; line-height: 1.75; white-space: pre-wrap; }
+.website-message > small { display: block; color: var(--text-faint); font-size: .57rem; }
+.website-message-actions { display: flex; align-items: center; gap: .25rem; flex-wrap: wrap; margin-top: .55rem; padding-top: .5rem; border-top: 1px dashed var(--border); }
+.website-message-actions .icon-btn { margin-inline-start: auto; }
 
 .profile-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: .65rem; align-items: start; }
 .profile-card { grid-row: span 2; }

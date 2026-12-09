@@ -5,13 +5,20 @@
 > مدیریت حرفه‌ای شبکه‌های اجتماعی — اینستاگرام، واتساپ و تلگرام — در یک پنل Self-hosted.
 > FastAPI + SQLAlchemy + SPA بدون build · تم دارک/لایت · RTL فارسی/انگلیسی · اتوماسیون هوشمند AI
 
-![version](https://img.shields.io/badge/version-2.2.0-indigo)
+![version](https://img.shields.io/badge/version-2.3.0-indigo)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 
 | نمای تاریک | نمای روشن |
 |---|---|
 | ![Dashboard dark](docs/screenshots/dashboard-dark.png) | ![Dashboard light](docs/screenshots/dashboard-light.png) |
+
+## جدید در v2.3.0 — تور تعاملی، تم عمومی و مدیریت کامل درخواست‌ها
+
+- لندینگ یک **تور تعاملی چهارمرحله‌ای** دارد: کابین، اینباکس، استودیو و تحلیل؛ با کنترل صفحه‌کلید، توقف خودکار هنگام تعامل و طراحی واکنش‌گرا.
+- تم روشن/تاریک سایت عمومی بر اساس تنظیم سیستم انتخاب و در مرورگر ذخیره می‌شود؛ وضعیت زندهٔ سلامت سرویس نیز در فوتر نمایش داده می‌شود.
+- حریم خصوصی و SEO کامل‌تر شد: `/privacy`، صفحهٔ 404 برندشده، `robots.txt`، `sitemap.xml`، Web App Manifest، canonical و JSON-LD.
+- درخواست‌های فرم تماس حالا چرخهٔ واقعی `new → read → closed` دارند؛ owner/admin می‌تواند داخل تنظیمات پاسخ ایمیلی بدهد، وضعیت را تغییر دهد، فیلتر کند یا پیام را حذف کند.
 
 ## جدید در v2.2.0 — سایت عمومی حرفه‌ای + تجربهٔ اتصال بازطراحی‌شده
 
