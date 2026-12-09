@@ -5,8 +5,9 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import BASE_DIR, WEB_DIR, DATA_DIR, HOST, PORT
 from .db import ensure_schema
@@ -101,7 +102,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 
-app = FastAPI(title="ARST API", version="2.2.0", lifespan=lifespan)
+app = FastAPI(title="ARST API", version="2.3.0", lifespan=lifespan)
 
 # CORS: allow preview host and local dev
 origins = [
@@ -141,6 +142,22 @@ if WEB_ASSETS.exists():
 WEB_SITE = WEB_DIR / "site"
 if WEB_SITE.exists():
     app.mount("/site", StaticFiles(directory=str(WEB_SITE)), name="site-assets")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def branded_http_error(request: Request, exc: StarletteHTTPException):
+    """Serve a branded 404 for browser navigations while keeping API errors JSON."""
+    accepts_html = "text/html" in request.headers.get("accept", "")
+    if exc.status_code == 404 and accepts_html and not request.url.path.startswith("/api/"):
+        page = WEB_SITE / "404.html"
+        if page.exists():
+            return FileResponse(page, status_code=404, headers={"Cache-Control": "no-cache"})
+    return JSONResponse(
+        {"detail": exc.detail},
+        status_code=exc.status_code,
+        headers=getattr(exc, "headers", None),
+    )
+
 
 DATA_MEDIA = DATA_DIR / "media"
 DATA_MEDIA.mkdir(parents=True, exist_ok=True)
@@ -184,6 +201,27 @@ async def blog_page():
 @app.api_route("/contact/", methods=["GET", "HEAD"], include_in_schema=False)
 async def contact_page():
     return _site_page("contact.html")
+
+
+@app.api_route("/privacy", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/privacy/", methods=["GET", "HEAD"], include_in_schema=False)
+async def privacy_page():
+    return _site_page("privacy.html")
+
+
+@app.api_route("/robots.txt", methods=["GET", "HEAD"], include_in_schema=False)
+async def robots_file():
+    return _site_page("robots.txt")
+
+
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
+async def sitemap_file():
+    return _site_page("sitemap.xml")
+
+
+@app.api_route("/manifest.webmanifest", methods=["GET", "HEAD"], include_in_schema=False)
+async def manifest_file():
+    return _site_page("manifest.webmanifest")
 
 
 @app.get("/dashboard", include_in_schema=False)

@@ -144,7 +144,7 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 
 از آن پس `install.sh` به‌صورت خودکار `vendor/wheels/` را با `--find-links ... --no-index` نصب می‌کند (یا با متغیر `NEXA_PIP_FIND_LINKS=/path/to/wheels`). توجه: اندازۀٔ تقریبی ۵۰ تا ۸۰ مگابایت است و wheelها مختص همان پلتفرم/نسخهٔ پایتون‌اند؛ در صورت تردید از PyPI معمولی استفاده کنید.
 
-## ۴) مرجع API (v2.2.0)
+## ۴) مرجع API (v2.3.0)
 
 احراز هویت: همهٔ مسیرها به‌جز `/api/auth/login`، `/api/auth/register`، `POST /api/public/contact` و `/healthz` نیازمند `Authorization: Bearer <jwt>` هستند. JWT ۱۲ ساعته.
 
@@ -205,6 +205,8 @@ git add vendor/wheels && git commit -m "chore: add offline wheelhouse"
 |---|---|---|
 | POST | `/api/public/contact` | فرم عمومی تماس؛ validation + honeypot + rate limit، ذخیره در `website_messages` |
 | GET | `/api/public/contact/messages` | پیام‌های تماس اخیر (فقط owner/admin) |
+| PATCH | `/api/public/contact/messages/{id}` | تغییر وضعیت به `new` / `read` / `closed` (فقط owner/admin) |
+| DELETE | `/api/public/contact/messages/{id}` | حذف دائمی درخواست تماس (فقط owner/admin) |
 
 ### Webhooks — عمومی با راز
 | متد | مسیر | تأیید |

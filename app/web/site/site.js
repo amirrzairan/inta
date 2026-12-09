@@ -62,6 +62,112 @@ function initReveal() {
   });
 }
 
+function initTheme() {
+  const actions = $('.nav-actions');
+  if (!actions || $('.theme-toggle')) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'theme-toggle';
+  button.innerHTML = `
+    <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path></svg>
+    <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"></path></svg>`;
+  actions.prepend(button);
+  const update = () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    button.setAttribute('aria-label', dark ? 'فعال‌کردن حالت روشن' : 'فعال‌کردن حالت تاریک');
+    button.title = dark ? 'حالت روشن' : 'حالت تاریک';
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.content = dark ? '#07111f' : '#ffffff';
+  };
+  button.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('arst.site.theme', next); } catch { /* storage may be disabled */ }
+    update();
+  });
+  update();
+}
+
+function initProductTour() {
+  const tabs = $$('[data-tour]');
+  const panels = $$('[data-tour-panel]');
+  if (!tabs.length || !panels.length) return;
+  const order = tabs.map(tab => tab.dataset.tour);
+  let current = order[0];
+  let timer = null;
+  let paused = false;
+
+  const activate = name => {
+    if (!order.includes(name)) return;
+    current = name;
+    tabs.forEach(tab => {
+      const active = tab.dataset.tour === name;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    });
+    panels.forEach(panel => {
+      const active = panel.dataset.tourPanel === name;
+      panel.hidden = !active;
+      panel.classList.toggle('active', active);
+    });
+    $$('.tour-progress i').forEach((dot, index) => dot.classList.toggle('active', order[index] === name));
+  };
+  const advance = () => {
+    if (paused || document.hidden) return;
+    activate(order[(order.indexOf(current) + 1) % order.length]);
+  };
+  const restart = () => {
+    clearInterval(timer);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(advance, 7000);
+  };
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => { activate(tab.dataset.tour); restart(); });
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      const delta = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1;
+      const next = tabs[(index + delta + tabs.length) % tabs.length];
+      activate(next.dataset.tour);
+      next.focus();
+      restart();
+    });
+  });
+  const shell = $('.tour-shell');
+  shell?.addEventListener('mouseenter', () => { paused = true; });
+  shell?.addEventListener('mouseleave', () => { paused = false; });
+  shell?.addEventListener('focusin', () => { paused = true; });
+  shell?.addEventListener('focusout', () => { paused = false; });
+  activate(current);
+  restart();
+}
+
+function initHealthStatus() {
+  const footer = $('.footer-bottom');
+  if (!footer) return;
+  const status = document.createElement('span');
+  status.className = 'public-status';
+  status.innerHTML = '<i></i><span>در حال بررسی وضعیت سرویس…</span>';
+  footer.appendChild(status);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  fetch('/healthz', { signal: controller.signal })
+    .then(response => {
+      if (!response.ok) throw new Error('offline');
+      return response.json();
+    })
+    .then(() => {
+      status.classList.add('online');
+      status.querySelector('span').textContent = 'سرویس اصلی در دسترس است';
+    })
+    .catch(() => {
+      status.classList.add('offline');
+      status.querySelector('span').textContent = 'وضعیت سرویس در دسترس نیست';
+    })
+    .finally(() => clearTimeout(timeout));
+}
+
 function initFaq() {
   $$('.faq-grid details').forEach(item => {
     item.addEventListener('toggle', () => {
@@ -176,8 +282,11 @@ function initContactForm() {
 
 document.addEventListener('DOMContentLoaded', () => {
   $$('[data-year]').forEach(node => { node.textContent = faNumber(new Date().getFullYear()); });
+  initTheme();
   initHeader();
   initReveal();
+  initProductTour();
+  initHealthStatus();
   initFaq();
   initContactForm();
 });

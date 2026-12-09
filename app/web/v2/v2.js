@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const V2_VERSION = '2.2.0';
+const V2_VERSION = '2.3.0';
 
 const V2 = {
   lang: localStorage.getItem('arst2.lang') || 'fa',

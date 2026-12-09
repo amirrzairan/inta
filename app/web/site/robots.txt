@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /classic
+Disallow: /dashboard
+Disallow: /login
+Disallow: /v2/
+Sitemap: https://insta.amirrezasalehi.ir/sitemap.xml

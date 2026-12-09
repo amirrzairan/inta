@@ -175,7 +175,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 HOST=0.0.0.0 PORT=8080 .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8080
 
 # سایت عمومی (از v2.2.0):  http://localhost:8080/
-# وبلاگ / تماس:             http://localhost:8080/blog  ·  /contact
+# وبلاگ / تماس / حریم خصوصی: http://localhost:8080/blog  ·  /contact  ·  /privacy
 # پنل کلاسیک / ورود:        http://localhost:8080/classic
 # کابین Aurora:             http://localhost:8080/v2/  (یا /dashboard)
 # API تجمیعی:               GET /api/v2/state  (Bearer token)

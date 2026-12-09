@@ -24,6 +24,10 @@ _rate_events: dict[str, deque[float]] = defaultdict(deque)
 _rate_last_cleanup = 0.0
 
 
+class ContactStatusPayload(BaseModel):
+    status: Literal["new", "read", "closed"]
+
+
 class ContactPayload(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: str = Field(min_length=5, max_length=255)
@@ -113,30 +117,87 @@ def submit_contact(payload: ContactPayload, request: Request):
         db.close()
 
 
+def _require_admin(claims: dict) -> None:
+    if claims.get("role") not in {"owner", "admin"}:
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+
+def _message_dict(row: WebsiteMessage) -> dict:
+    return {
+        "id": row.id,
+        "name": row.name,
+        "email": row.email,
+        "company": row.company,
+        "topic": row.topic,
+        "message": row.message,
+        "status": row.status,
+        "created_at": row.created_at.isoformat(),
+    }
+
+
 @router.get("/contact/messages")
 def list_contact_messages(
     limit: int = 50,
     claims: dict = Depends(current_claims),
 ):
     """Owner/admin retrieval endpoint for contact requests."""
-    if claims.get("role") not in {"owner", "admin"}:
-        raise HTTPException(status_code=403, detail="Admin access required")
+    _require_admin(claims)
     limit = max(1, min(limit, 100))
     db = SessionLocal()
     try:
         rows = db.query(WebsiteMessage).order_by(WebsiteMessage.created_at.desc()).limit(limit).all()
-        return [
-            {
-                "id": row.id,
-                "name": row.name,
-                "email": row.email,
-                "company": row.company,
-                "topic": row.topic,
-                "message": row.message,
-                "status": row.status,
-                "created_at": row.created_at.isoformat(),
-            }
-            for row in rows
-        ]
+        return [_message_dict(row) for row in rows]
+    finally:
+        db.close()
+
+
+@router.patch("/contact/messages/{message_id}")
+def update_contact_message(
+    message_id: int,
+    payload: ContactStatusPayload,
+    claims: dict = Depends(current_claims),
+):
+    """Move a website request through new → read → closed."""
+    _require_admin(claims)
+    db = SessionLocal()
+    try:
+        row = db.get(WebsiteMessage, message_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="Contact message not found")
+        row.status = payload.status
+        db.add(ActivityLog(
+            actor=claims.get("email", "admin"),
+            action="website.contact_status",
+            detail=f"Contact request #{row.id} → {payload.status}",
+            level="success" if payload.status == "closed" else "info",
+        ))
+        db.commit()
+        db.refresh(row)
+        return _message_dict(row)
+    finally:
+        db.close()
+
+
+@router.delete("/contact/messages/{message_id}")
+def delete_contact_message(
+    message_id: int,
+    claims: dict = Depends(current_claims),
+):
+    """Permanently remove a website request (owner/admin only)."""
+    _require_admin(claims)
+    db = SessionLocal()
+    try:
+        row = db.get(WebsiteMessage, message_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="Contact message not found")
+        db.delete(row)
+        db.add(ActivityLog(
+            actor=claims.get("email", "admin"),
+            action="website.contact_delete",
+            detail=f"Contact request #{message_id} deleted",
+            level="warning",
+        ))
+        db.commit()
+        return {"ok": True}
     finally:
         db.close()

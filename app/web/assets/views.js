@@ -1279,7 +1279,13 @@ function viewSettings() {
           <div class="about-foot">${icon('rocket', 14)} ${NX.lang === 'fa' ? 'طراحی و توسعه:' : 'Designed & built by'} <strong>${NX.lang === 'fa' ? 'امیررضا صالحی' : 'Amirreza Salehi'}</strong> — ARST<br><a class="card-link" href="https://insta.amirrezasalehi.ir" target="_blank" rel="noopener">${icon('external', 12)} insta.amirrezasalehi.ir</a></div>
         </div>
         ${['owner', 'admin'].includes(NX.user?.role) ? `<div class="card website-messages-card">
-          <div class="card-header"><div class="card-title">${icon('message', 16)}<h3>${NX.lang === 'fa' ? 'درخواست‌های سایت' : 'Website requests'}</h3></div><a class="card-link" href="/contact" target="_blank">${NX.lang === 'fa' ? 'صفحه تماس' : 'Contact page'} ${icon('external', 12)}</a></div>
+          <div class="card-header"><div class="card-title">${icon('message', 16)}<h3>${NX.lang === 'fa' ? 'درخواست‌های سایت' : 'Website requests'}</h3><span class="website-message-count" id="website-message-count">…</span></div><div class="row-actions"><button class="icon-btn" type="button" onclick="loadWebsiteMessages()" title="${esc(t('refresh'))}">${icon('refresh', 14)}</button><a class="card-link" href="/contact" target="_blank">${NX.lang === 'fa' ? 'صفحه تماس' : 'Contact page'} ${icon('external', 12)}</a></div></div>
+          <div class="website-message-filters" id="website-message-filters">
+            <button class="chip active" data-message-filter="all">${NX.lang === 'fa' ? 'همه' : 'All'}</button>
+            <button class="chip" data-message-filter="new">${NX.lang === 'fa' ? 'جدید' : 'New'}</button>
+            <button class="chip" data-message-filter="read">${NX.lang === 'fa' ? 'خوانده‌شده' : 'Read'}</button>
+            <button class="chip" data-message-filter="closed">${NX.lang === 'fa' ? 'بسته' : 'Closed'}</button>
+          </div>
           <div class="website-messages" id="website-messages"><div class="muted center">${esc(t('loading'))}</div></div>
         </div>` : ''}
         <div class="card">
@@ -1310,21 +1316,74 @@ async function loadSettings() {
   const roleEl = document.getElementById('about-role');
   if (roleEl && me) roleEl.textContent = me.role || '—';
 
+  if (document.getElementById('website-messages')) loadWebsiteMessages();
+}
+
+let _websiteMessages = [];
+let _websiteMessageFilter = 'all';
+
+function renderWebsiteMessages() {
   const messagesEl = document.getElementById('website-messages');
-  if (messagesEl) {
-    try {
-      const messages = await api('/public/contact/messages?limit=6');
-      const topics = { demo: 'دمو', sales: 'راه‌اندازی', support: 'پشتیبانی', partnership: 'همکاری', other: 'سایر' };
-      messagesEl.innerHTML = messages.map(item => `<article class="website-message">
-        <div class="website-message-head"><span class="status-pill ${item.status === 'new' ? 'info' : 'ok'}">${item.status === 'new' ? (NX.lang === 'fa' ? 'جدید' : 'New') : esc(item.status)}</span><time>${esc(relTime(item.created_at))}</time></div>
-        <strong>${esc(item.name)}</strong><a href="mailto:${encodeURIComponent(item.email)}">${esc(item.email)}</a>
-        <p>${esc(item.message.length > 150 ? item.message.slice(0, 150) + '…' : item.message)}</p>
-        <small>${esc(NX.lang === 'fa' ? (topics[item.topic] || item.topic) : item.topic)}${item.company ? ` · ${esc(item.company)}` : ''}</small>
-      </article>`).join('') || `<div class="empty-state small">${icon('message', 28)}<p>${NX.lang === 'fa' ? 'هنوز درخواستی از سایت ثبت نشده است.' : 'No website requests yet.'}</p></div>`;
-    } catch (err) {
-      messagesEl.innerHTML = `<div class="muted center">${esc(err.message)}</div>`;
-    }
+  if (!messagesEl) return;
+  const fa = NX.lang === 'fa';
+  const topics = fa
+    ? { demo: 'دمو', sales: 'راه‌اندازی', support: 'پشتیبانی', partnership: 'همکاری', other: 'سایر' }
+    : { demo: 'Demo', sales: 'Sales', support: 'Support', partnership: 'Partnership', other: 'Other' };
+  const statuses = fa
+    ? { new: 'جدید', read: 'خوانده‌شده', closed: 'بسته' }
+    : { new: 'New', read: 'Read', closed: 'Closed' };
+  const visible = _websiteMessageFilter === 'all' ? _websiteMessages : _websiteMessages.filter(item => item.status === _websiteMessageFilter);
+  const count = document.getElementById('website-message-count');
+  if (count) count.textContent = nf(_websiteMessages.filter(item => item.status === 'new').length);
+  document.querySelectorAll('[data-message-filter]').forEach(button => button.classList.toggle('active', button.dataset.messageFilter === _websiteMessageFilter));
+  messagesEl.innerHTML = visible.map(item => `<article class="website-message ${item.status === 'new' ? 'is-new' : ''}">
+    <div class="website-message-head"><span class="status-pill ${item.status === 'new' ? 'info' : item.status === 'closed' ? 'ok' : 'neutral'}">${esc(statuses[item.status] || item.status)}</span><time>${esc(relTime(item.created_at))}</time></div>
+    <strong>${esc(item.name)}</strong><a href="mailto:${encodeURIComponent(item.email)}">${esc(item.email)}</a>
+    <p>${esc(item.message)}</p>
+    <small>${esc(topics[item.topic] || item.topic)}${item.company ? ` · ${esc(item.company)}` : ''}</small>
+    <div class="website-message-actions">
+      <a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(item.email)}?subject=${encodeURIComponent('پاسخ به درخواست ARST')}">${icon('send', 12)} ${fa ? 'پاسخ' : 'Reply'}</a>
+      ${item.status === 'new' ? `<button class="btn btn-ghost btn-sm" type="button" onclick="setWebsiteMessageStatus(${item.id}, 'read')">${icon('check', 12)} ${fa ? 'خواندم' : 'Mark read'}</button>` : ''}
+      ${item.status !== 'closed' ? `<button class="btn btn-ghost btn-sm" type="button" onclick="setWebsiteMessageStatus(${item.id}, 'closed')">${fa ? 'بستن' : 'Close'}</button>` : `<button class="btn btn-ghost btn-sm" type="button" onclick="setWebsiteMessageStatus(${item.id}, 'read')">${fa ? 'بازگشایی' : 'Reopen'}</button>`}
+      <button class="icon-btn danger-text" type="button" onclick="deleteWebsiteMessage(${item.id})" title="${esc(t('remove'))}">${icon('trash', 13)}</button>
+    </div>
+  </article>`).join('') || `<div class="empty-state small">${icon('message', 28)}<p>${fa ? 'درخواستی در این وضعیت وجود ندارد.' : 'No requests in this state.'}</p></div>`;
+}
+
+async function loadWebsiteMessages() {
+  const messagesEl = document.getElementById('website-messages');
+  if (!messagesEl) return;
+  messagesEl.innerHTML = `<div class="muted center">${esc(t('loading'))}</div>`;
+  try {
+    _websiteMessages = await api('/public/contact/messages?limit=30');
+    document.querySelectorAll('[data-message-filter]').forEach(button => button.onclick = () => {
+      _websiteMessageFilter = button.dataset.messageFilter;
+      renderWebsiteMessages();
+    });
+    renderWebsiteMessages();
+  } catch (err) {
+    messagesEl.innerHTML = `<div class="muted center">${esc(err.message)}</div>`;
   }
+}
+
+async function setWebsiteMessageStatus(id, status) {
+  try {
+    const updated = await api(`/public/contact/messages/${id}`, { method: 'PATCH', body: { status } });
+    _websiteMessages = _websiteMessages.map(item => item.id === id ? updated : item);
+    renderWebsiteMessages();
+    toast(NX.lang === 'fa' ? 'وضعیت درخواست به‌روز شد' : 'Request status updated');
+  } catch (err) { toast(err.message, 'danger'); }
+}
+
+function deleteWebsiteMessage(id) {
+  confirmModal(NX.lang === 'fa' ? 'این درخواست برای همیشه حذف شود؟' : 'Permanently delete this request?', async () => {
+    try {
+      await api(`/public/contact/messages/${id}`, { method: 'DELETE' });
+      _websiteMessages = _websiteMessages.filter(item => item.id !== id);
+      renderWebsiteMessages();
+      toast(NX.lang === 'fa' ? 'درخواست حذف شد' : 'Request deleted');
+    } catch (err) { toast(err.message, 'danger'); }
+  });
 }
 
 async function saveSettingsForm(e) {
