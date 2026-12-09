@@ -8,6 +8,76 @@ function faNumber(value) {
   return Number(value || 0).toLocaleString('fa-IR');
 }
 
+function safeSiteUrl(value) {
+  if (typeof value !== 'string') return null;
+  if ((value.startsWith('/') && !value.startsWith('//')) || value.startsWith('#') || value.startsWith('mailto:')) return value;
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? value : null;
+  } catch { return null; }
+}
+
+function applySiteContent(payload) {
+  const content = payload?.content;
+  if (!content || typeof content !== 'object') return;
+  $$('[data-site-field]').forEach(node => {
+    const key = node.dataset.siteField;
+    if (typeof content[key] === 'string') node.textContent = content[key];
+  });
+  $$('[data-site-href]').forEach(node => {
+    const value = safeSiteUrl(content[node.dataset.siteHref]);
+    if (value) node.setAttribute('href', value);
+  });
+
+  if (typeof content.seo_title === 'string' && content.seo_title) {
+    document.title = content.seo_title;
+    const ogTitle = $('meta[property="og:title"]');
+    if (ogTitle) ogTitle.content = content.seo_title;
+  }
+  const description = $('meta[name="description"]');
+  if (description && typeof content.seo_description === 'string') description.content = content.seo_description;
+  const ogDescription = $('meta[property="og:description"]');
+  if (ogDescription && typeof content.seo_description === 'string') ogDescription.content = content.seo_description;
+  if (/^#[0-9a-f]{6}$/i.test(content.accent || '')) {
+    document.documentElement.style.setProperty('--violet', content.accent);
+    document.documentElement.style.setProperty('--violet-2', content.accent);
+  }
+
+  const sections = $$('[data-site-section]');
+  const byId = new Map(sections.map(section => [section.dataset.siteSection, section]));
+  const order = Array.isArray(content._sections) ? content._sections : [];
+  order.forEach(id => {
+    const section = byId.get(id);
+    if (section?.parentElement) section.parentElement.appendChild(section);
+  });
+  const hidden = new Set(Array.isArray(content._hidden_sections) ? content._hidden_sections : []);
+  sections.forEach(section => { section.hidden = hidden.has(section.dataset.siteSection); });
+
+  const submitLabel = $('.submit-label');
+  if (submitLabel) submitLabel.dataset.idleLabel = submitLabel.textContent;
+  document.body.dataset.siteRevision = String(payload.revision || 'preview');
+  document.body.classList.add('site-content-ready');
+}
+
+async function initSiteContent() {
+  const slug = document.body.dataset.page;
+  if (!slug) return;
+  try {
+    const response = await fetch(`/api/public/site/pages/${encodeURIComponent(slug)}`);
+    if (!response.ok) throw new Error('page content unavailable');
+    applySiteContent(await response.json());
+  } catch (error) {
+    // Repository HTML remains the safe, crawlable fallback.
+    console.warn('[ARST site]', error.message);
+    document.body.classList.add('site-content-ready');
+  }
+}
+
+window.addEventListener('message', event => {
+  if (event.origin !== window.location.origin || event.data?.type !== 'arst-site-preview') return;
+  applySiteContent({ content: event.data.content, revision: 'preview' });
+});
+
 function initHeader() {
   const header = $('#site-header');
   const toggle = $('.nav-toggle');
@@ -264,7 +334,8 @@ function initContactForm() {
       status.textContent = error.message || 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.';
     } finally {
       submit.disabled = false;
-      submit.querySelector('.submit-label').textContent = 'ارسال درخواست';
+      const label = submit.querySelector('.submit-label');
+      label.textContent = label.dataset.idleLabel || 'ارسال درخواست';
       submit.querySelector('.submit-arrow').textContent = '←';
     }
   });
@@ -282,6 +353,7 @@ function initContactForm() {
 
 document.addEventListener('DOMContentLoaded', () => {
   $$('[data-year]').forEach(node => { node.textContent = faNumber(new Date().getFullYear()); });
+  initSiteContent();
   initTheme();
   initHeader();
   initReveal();

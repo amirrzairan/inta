@@ -12,7 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 
 from .config import JWT_SECRET, current_claims
-from .db import ActivityLog, SessionLocal, WebsiteMessage
+from .db import ActivityLog, SessionLocal, WebsiteMessage, WebsitePage
+from .site_builder import default_content, public_page_payload, validate_content
 
 router = APIRouter(prefix="/api/public", tags=["public website"])
 
@@ -26,6 +27,22 @@ _rate_last_cleanup = 0.0
 
 class ContactStatusPayload(BaseModel):
     status: Literal["new", "read", "closed"]
+
+
+@router.get("/site/pages/{slug}")
+def get_published_site_page(slug: str):
+    """Return only the currently published page document; drafts stay private."""
+    # default_content validates the slug before any database lookup.
+    fallback = default_content(slug)
+    db = SessionLocal()
+    try:
+        row = db.query(WebsitePage).filter(WebsitePage.slug == slug).first()
+        if not row:
+            return public_page_payload(slug, fallback, 1)
+        content = validate_content(slug, row.published_content or fallback)
+        return public_page_payload(slug, content, row.revision)
+    finally:
+        db.close()
 
 
 class ContactPayload(BaseModel):

@@ -10,7 +10,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8080
 ```
 
-Demo login (first boot): `admin@nexa.local` / `ChangeMe123!` — **change it**.
+On first boot, a random local owner password is written to the gitignored `data/initial-admin-password.txt` with mode `0600`. Read it once and change the password; a successful owner password change removes the handoff file automatically. You can instead set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your local environment.
 
 ## Ground rules
 

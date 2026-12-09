@@ -1542,6 +1542,7 @@ const ROUTES = [
   { hash: '#schedule', view: viewSchedule, load: loadSchedule, group: 'content', icon: 'schedule' },
   { hash: '#automations', view: viewAutomations, load: loadAutomations, group: 'growth', icon: 'automations' },
   { hash: '#analytics', view: viewAnalytics, load: loadAnalytics, group: 'growth', icon: 'analytics' },
+  { hash: '#site-builder', view: viewSiteBuilder, load: loadSiteBuilder, group: 'system', icon: 'site-builder', adminOnly: true },
   { hash: '#settings', view: viewSettings, load: loadSettings, group: 'system', icon: 'settings' },
   { hash: '#profile', view: viewProfile, load: () => setTimeout(renderAccentSwatches, 0), group: 'system', icon: 'profile' }
 ];

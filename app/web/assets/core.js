@@ -1,7 +1,7 @@
 /* ARST — Core: state · i18n · icons · API · charts · helpers */
 'use strict';
 
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 
 const NX = {
   lang: localStorage.getItem('nexa.lang') || 'fa',
@@ -20,7 +20,7 @@ const I18N = {
   fa: {
     dashboard: 'داشبورد', hub: 'هاب عملیات', inbox: 'صندوق پیام', accounts: 'کانال‌ها', studio: 'استودیو',
     schedule: 'زمان‌بندی', automations: 'اتوماسیون', analytics: 'تحلیل', team: 'تیم',
-    settings: 'تنظیمات', profile: 'پروفایل من', login: 'ورود', email: 'ایمیل', password: 'رمز عبور',
+    settings: 'تنظیمات', 'site-builder': 'صفحه‌ساز سایت', profile: 'پروفایل من', login: 'ورود', email: 'ایمیل', password: 'رمز عبور',
     login_btn: 'ورود به پنل', invite_btn: 'دعوت کاربر', reply: 'پاسخ شما…', send: 'ارسال',
     publish: 'انتشار', schedule_btn: 'زمان‌بندی', welcome: 'خوش آمدید',
     loading: 'در حال بارگذاری…', error: 'خطا', success: 'انجام شد', save: 'ذخیره',
@@ -70,7 +70,7 @@ const I18N = {
   en: {
     dashboard: 'Dashboard', hub: 'Operations Hub', inbox: 'Inbox', accounts: 'Channels', studio: 'Studio',
     schedule: 'Schedule', automations: 'Automations', analytics: 'Analytics', team: 'Team',
-    settings: 'Settings', profile: 'My Profile', login: 'Sign in', email: 'Email', password: 'Password',
+    settings: 'Settings', 'site-builder': 'Site builder', profile: 'My Profile', login: 'Sign in', email: 'Email', password: 'Password',
     login_btn: 'Sign in to panel', invite_btn: 'Invite user', reply: 'Your reply…', send: 'Send',
     publish: 'Publish', schedule_btn: 'Schedule', welcome: 'Welcome',
     loading: 'Loading…', error: 'Error', success: 'Done', save: 'Save',
@@ -156,8 +156,10 @@ const ICONS = {
   edit: '<path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   refresh: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+  save: '<path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   chevron_down: '<polyline points="6 9 12 15 18 9"/>',
+  chevron_up: '<polyline points="18 15 12 9 6 15"/>',
   chevron_left: '<polyline points="15 18 9 12 15 6"/>',
   chevron_right: '<polyline points="9 18 15 12 9 6"/>',
   external: '<path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',

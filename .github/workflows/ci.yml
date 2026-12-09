@@ -32,8 +32,10 @@ jobs:
       - name: Syntax check (JavaScript)
         run: |
           node --check app/web/assets/core.js
+          node --check app/web/assets/site-builder.js
           node --check app/web/assets/views.js
           node --check app/web/assets/app.js
+          node --check app/web/site/site.js
 
       - name: Shell check
         run: |
@@ -42,6 +44,8 @@ jobs:
 
       - name: Boot smoke test
         run: |
+          export ADMIN_EMAIL="ci-owner@example.invalid"
+          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8099 &
           SERVER_PID=$!
           for i in $(seq 1 30); do
@@ -51,8 +55,8 @@ jobs:
           curl -fsS http://127.0.0.1:8099/healthz
           TOKEN=$(curl -fsS -X POST http://127.0.0.1:8099/api/auth/login \
             -H 'Content-Type: application/json' \
-            -d '{"email":"admin@nexa.local","password":"ChangeMe123!"}' | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
-          for ep in /api/auth/overview /api/accounts /api/inbox/conversations /api/posts /api/automations /api/analytics /api/settings /api/users; do
+            -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
+          for ep in /api/auth/overview /api/accounts /api/inbox/conversations /api/posts /api/automations /api/analytics /api/settings /api/site/pages /api/users; do
             code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8099$ep)
             echo "$ep -> $code"
             test "$code" = "200"

@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const V2_VERSION = '2.3.0';
+const V2_VERSION = '2.4.0';
 
 const V2 = {
   lang: localStorage.getItem('arst2.lang') || 'fa',
@@ -1321,6 +1321,7 @@ VIEWS.settings = {
           <div class="set-row"><div class="sr-label"><b>${esc(t('demo_title'))}</b><span>${V2.demo ? 'ON' : 'OFF'}</span></div><span class="switch ${V2.demo ? 'on' : ''}"></span></div>
           <div class="set-row"><div class="sr-label"><b>${esc(t('density'))}</b><span>${V2.lang === 'fa' ? 'فشرده‌سازی فاصله‌ها' : 'Tighter spacing'}</span></div><span class="switch" id="density-sw"></span></div>
           <div class="set-row"><div class="sr-label"><b>UI 2.0</b><span>${esc(V2_VERSION)}</span></div><a class="btn sm" href="/classic">${ic('layers', 13)} ${esc(t('open_classic'))}</a></div>
+          <div class="set-row"><div class="sr-label"><b>${V2.lang === 'fa' ? 'صفحه‌ساز سایت' : 'Site builder'}</b><span>${V2.lang === 'fa' ? 'لندینگ، وبلاگ، تماس و حریم خصوصی' : 'Landing, blog, contact and privacy'}</span></div><a class="btn sm" href="/classic#site-builder">${ic('edit', 13)} ${esc(t('open'))}</a></div>
           <div class="set-row"><div class="sr-label"><b>API</b><span class="mono">/api · /api/v2/state</span></div><span class="pill ok"><span class="dot"></span>${esc(t('live'))}</span></div>
         </section>
       </div>`;

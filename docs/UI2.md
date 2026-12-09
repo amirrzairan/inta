@@ -176,6 +176,7 @@ HOST=0.0.0.0 PORT=8080 .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 -
 
 # سایت عمومی (از v2.2.0):  http://localhost:8080/
 # وبلاگ / تماس / حریم خصوصی: http://localhost:8080/blog  ·  /contact  ·  /privacy
+# صفحه‌ساز سایت (owner/admin): http://localhost:8080/classic#site-builder
 # پنل کلاسیک / ورود:        http://localhost:8080/classic
 # کابین Aurora:             http://localhost:8080/v2/  (یا /dashboard)
 # API تجمیعی:               GET /api/v2/state  (Bearer token)
